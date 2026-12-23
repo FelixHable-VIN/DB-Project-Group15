@@ -1,0 +1,173 @@
+erDiagram
+    staff |o--o| app_user : "app_user_staff"
+    complication_type |o--o{ follow_up : "fu_complication"
+    staff ||--o{ follow_up : "fu_staff"
+    surgery ||--o{ follow_up : "fu_surgery"
+    follow_up ||--o{ follow_up_item : "fui_follow_up"
+    implant_item ||--o{ follow_up_item : "fui_item"
+    lot ||--o{ implant_item : "item_lot"
+    surgery |o--o{ implant_item : "item_surgery"
+    product ||--o{ lot : "lot_product"
+    department |o--o{ operating_room : "or_department"
+    vendor ||--o{ product : "product_vendor"
+    vendor ||--o{ recall : "recall_vendor"
+    lot ||--o{ recall_lot : "rl_lot"
+    recall ||--o{ recall_lot : "rl_recall"
+    department ||--o{ staff : "staff_department"
+    staff |o--o{ staff : "staff_supervisor"
+    department ||--o{ surgery : "surgery_department"
+    operating_room ||--o{ surgery : "surgery_or"
+    patient ||--o{ surgery : "surgery_patient"
+    staff ||--o{ surgery_team : "team_staff"
+    surgery ||--o{ surgery_team : "team_surgery"
+    department {
+        smallint department_id PK
+        varchar code UK
+        varchar name UK
+        varchar building
+        varchar phone_ext
+    }
+    staff {
+        int staff_id PK
+        smallint department_id FK
+        int supervisor_id FK
+        varchar first_name
+        varchar last_name
+        enum staff_type
+        varchar license_no UK
+        varchar email UK
+        varchar phone
+        date hire_date
+        tinyint is_active
+    }
+    operating_room {
+        smallint or_id PK
+        varchar room_code UK
+        smallint department_id FK
+        tinyint floor_no
+        tinyint is_hybrid
+        tinyint is_active
+    }
+    patient {
+        int patient_id PK
+        char mrn UK
+        varbinary national_id_enc
+        binary national_id_iv
+        binary national_id_hash UK
+        varchar first_name
+        varchar last_name
+        date date_of_birth
+        enum sex
+        varchar phone
+        varchar address
+        datetime created_at
+    }
+    surgery {
+        int surgery_id PK
+        int patient_id FK
+        smallint or_id FK
+        smallint department_id FK
+        varchar procedure_name
+        varchar procedure_code
+        enum urgency
+        enum status
+        datetime start_time
+        datetime end_time
+        text notes
+        datetime created_at
+    }
+    surgery_team {
+        int surgery_id PK,FK
+        int staff_id PK,FK
+        enum team_role
+        int lead_marker UK
+    }
+    vendor {
+        smallint vendor_id PK
+        varchar name UK
+        char country
+        varchar contact_email
+        varchar phone
+    }
+    product {
+        int product_id PK
+        smallint vendor_id FK
+        varchar catalog_no
+        char gtin UK
+        varchar name
+        enum category
+        enum risk_class
+    }
+    lot {
+        int lot_id PK
+        int product_id FK
+        varchar lot_number
+        date manufacture_date
+        date expiry_date
+        date received_date
+    }
+    implant_item {
+        int item_id PK
+        int lot_id FK
+        varchar serial_number
+        enum status
+        int surgery_id FK
+        varchar implant_site
+    }
+    complication_type {
+        smallint complication_type_id PK
+        varchar code UK
+        varchar name UK
+        tinyint is_device_related
+    }
+    follow_up {
+        int follow_up_id PK
+        int surgery_id FK
+        int recorded_by FK
+        date visit_date
+        smallint complication_type_id FK
+        enum severity
+        tinyint revision_required
+        text notes
+    }
+    follow_up_item {
+        int follow_up_id PK,FK
+        int item_id PK,FK
+    }
+    recall {
+        int recall_id PK
+        smallint vendor_id FK
+        varchar reference_no
+        varchar title
+        text reason
+        enum recall_class
+        date issued_date
+        enum status
+        date closed_date
+    }
+    recall_lot {
+        int recall_id PK,FK
+        int lot_id PK,FK
+    }
+    app_user {
+        int user_id PK
+        varchar username UK
+        char password_hash
+        char password_salt
+        enum app_role
+        int staff_id FK,UK
+        tinyint is_active
+        datetime created_at
+        datetime last_login
+    }
+    audit_log {
+        bigint audit_id PK
+        datetime changed_at PK
+        varchar table_name
+        int record_id
+        enum action
+        varchar db_user
+        int app_user_id
+        json old_data
+        json new_data
+    }

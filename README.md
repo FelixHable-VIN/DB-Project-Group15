@@ -44,12 +44,14 @@ This system records every implant at lot and serial-number level, from the vendo
 | Lot | Production lot of a product, with manufacturing and expiry date |
 | ImplantItem | Single physical implant (serial number) from a lot; linked to a surgery once implanted |
 | FollowUp | Post-operative check with complication type and severity |
+| ComplicationType | Lookup table of complication types (device-related or not) |
+| FollowUpItem | Associative entity: implants a follow-up refers to |
 | Recall | Vendor recall or safety notice |
 | RecallLot | Associative entity: lots affected by a recall |
 | AppUser | Web application login, optionally linked to a staff member, with a role |
 | AuditLog | Automatic log of inserts, updates and deletes |
 
-**Key relationships:** Department 1:N Staff · Staff 1:N Staff (supervisor, recursive) · Patient 1:N Surgery · OperatingRoom 1:N Surgery · Surgery M:N Staff (via SurgeryTeam, with role) · Vendor 1:N Product · Product 1:N Lot · Lot 1:N ImplantItem · Surgery 1:N ImplantItem (an item is unassigned while in stock) · Surgery 1:N FollowUp · Recall M:N Lot (via RecallLot) · Staff 1:0..1 AppUser
+**Key relationships:** Department 1:N Staff · Staff 1:N Staff (supervisor, recursive) · Patient 1:N Surgery · OperatingRoom 1:N Surgery · Surgery M:N Staff (via SurgeryTeam, with role) · Vendor 1:N Product · Product 1:N Lot · Lot 1:N ImplantItem · Surgery 1:N ImplantItem (an item is unassigned while in stock) · Surgery 1:N FollowUp · FollowUp M:N ImplantItem (via FollowUpItem) · ComplicationType 1:N FollowUp · Recall M:N Lot (via RecallLot) · Staff 1:0..1 AppUser
 
 ### Planned Database Objects
 
@@ -74,14 +76,31 @@ Purchasing and ordering, stock transfers between storage locations, billing, and
 | Sample data | Python script with Faker for synthetic data |
 | Version control | Git, GitHub |
 
+## 🚀 Database Setup
+
+Requires MySQL 8.0. From the repository root:
+
+```bash
+mysql -u root -p < db/01_schema.sql        # database implant_tracking: tables, keys, constraints, indexes
+mysql -u root -p < db/02_sample_data.sql   # demo data (fictional names, demo password Demo@2026)
+mysql -u root -p < db/03_views.sql         # views
+```
+
+Details, checks and regeneration scripts: [db/README.md](db/README.md). Design document: [docs/Design_Document_Group15.pdf](docs/Design_Document_Group15.pdf).
+
+| Folder | Content |
+|---|---|
+| `db/` | DDL, sample data, views, ERD (`db/erd/`), normalization notes, tools |
+| `docs/` | Design document (PDF) and its build scripts |
+
 ## 👥 Team Members and Roles
 
 | Member | Role | Responsibilities |
 |---|---|---|
 | Hable Felix Lukas | Database Architect & Domain Lead | Requirements analysis, ERD, normalization to 3NF, DDL and constraints, healthcare domain input |
-| TBD | Database Logic & Performance Engineer | Stored procedures, triggers, views, sample data generation, indexing, partitioning, EXPLAIN analysis |
-| TBD | Backend & Security Developer | Flask application, authentication and role-based access, MySQL users and privileges, encryption, prepared statements |
-| TBD | Frontend, Analytics & QA Developer | Web UI, CRUD pages, dashboards and charts, end-to-end testing, presentation slides |
+| Lai Duc Minh | Database Logic & Performance Engineer | Stored procedures, triggers, views, sample data generation, indexing, partitioning, EXPLAIN analysis |
+| Dang Dang Minh | Backend & Security Developer | Flask application, authentication and role-based access, MySQL users and privileges, encryption, prepared statements |
+| Cornu Thenard Hippolyte Bernard Marie | Frontend, Analytics & QA Developer | Web UI, CRUD pages, dashboards and charts, end-to-end testing, presentation slides |
 
 Team members: Lai Duc Minh, Dang Dang Minh, Cornu Thenard Hippolyte Bernard Marie, Hable Felix Lukas. All members contribute to the report and the final presentation.
 
