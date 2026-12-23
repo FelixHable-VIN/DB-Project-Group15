@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Surgical Implant Traceability & OR Management System · Group 15
--- 03_views.sql : views planned in the design document (MySQL 8.0)
+-- 03_views.sql : views for reporting (MySQL 8.0)
 -- Run after 01_schema.sql. Views never expose national_id columns.
 -- =====================================================================
 USE implant_tracking;
@@ -87,3 +87,19 @@ FROM surgery s
 JOIN operating_room o ON o.or_id = s.or_id
 WHERE s.status <> 'CANCELLED'
 GROUP BY o.or_id, o.room_code, DATE(s.start_time);
+
+-- 6. Monthly statistics per department with window functions:
+--    rank of the department within the month and running total per year.
+CREATE OR REPLACE VIEW v_department_monthly_stats AS
+SELECT m.department_id, d.code AS department_code, m.yr, m.mon, m.surgeries, m.implants,
+       RANK() OVER (PARTITION BY m.yr, m.mon ORDER BY m.surgeries DESC) AS rank_in_month,
+       SUM(m.surgeries) OVER (PARTITION BY m.department_id, m.yr ORDER BY m.mon
+                              ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS surgeries_ytd,
+       m.surgeries - LAG(m.surgeries) OVER (PARTITION BY m.department_id ORDER BY m.yr, m.mon) AS change_vs_prev_month  -- vs. previous month with surgeries
+FROM (SELECT s.department_id, YEAR(s.start_time) AS yr, MONTH(s.start_time) AS mon,
+             COUNT(*) AS surgeries,
+             SUM((SELECT COUNT(*) FROM implant_item i WHERE i.surgery_id = s.surgery_id)) AS implants
+      FROM surgery s
+      WHERE s.status = 'COMPLETED'
+      GROUP BY s.department_id, YEAR(s.start_time), MONTH(s.start_time)) m
+JOIN department d ON d.department_id = m.department_id;

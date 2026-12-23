@@ -132,7 +132,9 @@ body = f"""
 | `v_recall_impact` | per recall: affected implanted items, patient, lead surgeon, department, latest follow-up (window function `ROW_NUMBER`) | recall page, `recall_impact(recall_id)` procedure |
 | `v_stock_expiring_90d` | lots with items in stock that expire within 90 days | stock dashboard |
 | `v_complication_rate_product` | implanted items and device-related complication rate per product and vendor | quality analytics, charts |
-| `v_or_utilization_daily` | surgeries and booked minutes per OR and day (share of a 10-hour OR day) | OR analytics |''')}
+| `v_or_utilization_daily` | surgeries and booked minutes per OR and day (share of a 10-hour OR day) | OR analytics |
+| `v_department_monthly_stats` | completed surgeries and implants per department and month; `RANK()` within the month, year-to-date running total (`SUM() OVER`), change vs. previous month (`LAG`) | monthly/annual reports and charts |''')}
+<p>Daily statistics come from <code>v_or_utilization_daily</code>, monthly and annual statistics from <code>v_department_monthly_stats</code>; further GROUP BY / window-function reports are added with the web analytics (A2).</p>
 
 <h3>2.4 Indexes</h3>
 <p>InnoDB indexes every primary key, unique constraint and foreign key column automatically. These cover the recall path (<code>recall_lot.lot_id → implant_item.lot_id → surgery → patient</code>), barcode lookup by <code>(lot_id, serial_number)</code> and national-ID search by hash. Additional secondary indexes:</p>
@@ -157,14 +159,14 @@ body = f"""
 <h3>2.6 Security design</h3>
 <ul>
 <li><b>Encryption of sensitive data:</b> the national ID is stored as <code>AES_ENCRYPT(nid, key, iv)</code> with <code>block_encryption_mode = 'aes-256-cbc'</code> and a random 16-byte IV per row. A keyed hash <code>SHA2(CONCAT(pepper, nid), 256)</code> provides uniqueness and exact search without decrypting all rows. The key and pepper are passed from the Flask environment per session and are never stored in the database.</li>
-<li><b>Passwords:</b> <code>app_user.password_hash = SHA2(CONCAT(salt, password), 256)</code> with an individual 32-character salt.</li>
+<li><b>Passwords:</b> <code>app_user.password_hash = SHA2(CONCAT(salt, password), 256)</code> with an individual 32-character salt; both encryption and hashing use MySQL functions, as required by the brief.</li>
 <li><b>Least privilege (planned MySQL roles):</b></li>
 </ul>
 {md('''| MySQL role | Privileges (summary) |
 |---|---|
 | `admin` | all privileges on `implant_tracking`, user management |
-| `surgeon` | SELECT on clinical tables and views; INSERT/UPDATE on surgery, surgery_team, follow_up, follow_up_item; EXECUTE on surgery procedures |
-| `stock_clerk` | SELECT/INSERT/UPDATE on vendor, product, lot, implant_item (stock states); SELECT on stock views; no patient data |
+| `surgeon` (normal clinical user) | SELECT on clinical tables and views; INSERT/UPDATE on surgery, surgery_team, follow_up, follow_up_item; EXECUTE on surgery procedures |
+| `stock_clerk` (normal stock user) | SELECT/INSERT/UPDATE on vendor, product, lot, implant_item (stock states); SELECT on stock views; no patient data |
 | `quality_officer` | SELECT on all views and on recall tables; INSERT/UPDATE on recall, recall_lot; SELECT on audit_log |''')}
 <p>All application queries use prepared statements (<code>mysql-connector-python</code>) to prevent SQL injection.</p>
 
@@ -181,11 +183,13 @@ body = f"""
 <h3>3.2 Timeline</h3>
 {md('''| Activity | Content | Deliverable / date |
 |---|---|---|
-| A1 Requirements & conceptual design | topic, requirements, entities, README; peer review | topic + repository 15.12; peer review 20.12 |
-| A2 Logical & physical design | ERD, 3NF, DDL, constraints, demo data, this document | design document 25.12 |
-| A3 Database logic | procedures, triggers, views, analytics queries | part of final submission 27.12 |
-| A4 Performance & security | bulk data, indexing, EXPLAIN before/after; MySQL roles, encryption | part of final submission 27.12 |
-| A5 Web application, testing & presentation | Flask backend, UI, dashboards, end-to-end tests, report, slides | final submission 27.12; presentation 28.12 |''')}
+| Activity (as defined in the project brief) | Tasks and owners | Deliverable / date |
+|---|---|---|
+| A1 Conceptual & Logical Design | requirements (all); ERD, 3NF, tables, keys, indexes, DDL (Felix); this document (all) | topic + repository 15.12; design document 25.12 |
+| A2 Physical Implementation | deploy schema and demo data (Felix); procedures, triggers, views, indexing, partitioning (Lai); MySQL users, privileges, encryption, Flask backend (Dang); web UI, CRUD, dashboards (Hippolyte) | final submission 27.12 |
+| A3 Verification & Validation | constraint and referential-integrity tests (Felix); end-to-end tests of all functions (Hippolyte) | final submission 27.12 |
+| A4 Performance Testing | 50,000-surgery bulk data, query optimisation, EXPLAIN / timings before and after (Lai) | final submission 27.12 |
+| A5 Final Presentation | report and slides (all, coordinated by Hippolyte); 10–15 min demo of CRUD, reporting and admin functions; incorporate peer feedback | slides + report 27.12; presentation 28.12 |''')}
 <img class="gantt" src="{gantt}">
 
 <h2>4. Supporting Documentation</h2>
@@ -197,7 +201,7 @@ body = f"""
 - **Generated column for "one lead surgeon".** A unique index on `IF(team_role='LEAD_SURGEON', surgery_id, NULL)` enforces the rule declaratively; MySQL does not support partial unique indexes.
 - **`follow_up_item` instead of `follow_up.item_id`.** Keeps the schema in 3NF and allows one follow-up to concern several implants (section 1.6).
 - **RESTRICT instead of CASCADE on clinical data.** Deleting a patient, surgery, lot or vendor that is still referenced is blocked; medical records have legal retention duties.
-- **Triggers where CHECK is not possible.** MySQL CHECK constraints cannot reference other tables or use `CURDATE()`, and cannot be combined with cascading foreign keys on the same column. The following rules are therefore implemented as triggers (A3): expired or recalled item cannot be implanted, no OR double booking, follow-up not before surgery, recalled lot belongs to the recalling vendor, date of birth not in the future, no self-supervision, an item's surgery cannot be changed once set, and audit log entries.''')}
+- **Triggers where CHECK is not possible.** MySQL CHECK constraints cannot reference other tables or use `CURDATE()`, and cannot be combined with cascading foreign keys on the same column. The following rules are therefore implemented as triggers (Activity 2): expired or recalled item cannot be implanted, no OR double booking, follow-up not before surgery, recalled lot belongs to the recalling vendor, date of birth not in the future, no self-supervision, an item's surgery cannot be changed once set, and audit log entries.''')}
 
 <h3>4.2 Sample data loading approach</h3>
 {md('''Two data sets serve different purposes:

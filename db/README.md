@@ -7,7 +7,7 @@ Owner: Felix Hable · Database Architect & Domain Lead · Group 15 · MySQL 8.0 
 | File | Content |
 |---|---|
 | `01_schema.sql` | Drops and creates database `implant_tracking`: 17 tables, PK/FK, UNIQUE, CHECK, baseline indexes, partitioned `audit_log`, consistency trigger for `follow_up_item` |
-| `03_views.sql` | 5 views: item state, recall impact, stock expiring in 90 days, complication rate per product, OR utilisation |
+| `03_views.sql` | 6 views: item state, recall impact, stock expiring in 90 days, complication rate per product, OR utilisation, monthly department statistics (window functions) |
 | `02_sample_data.sql` | Realistic demo data (generated, deterministic, all names fictional) |
 | `erd/erd.png`, `erd/erd.svg` | ERD in crow's foot notation (generated from the live schema) |
 | `erd/erd.dot`, `erd/erd.mmd` | ERD sources: Graphviz and Mermaid (Mermaid renders directly on GitHub) |
