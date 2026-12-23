@@ -86,7 +86,7 @@ mysql -u root -p < db/02_sample_data.sql   # demo data (fictional names, demo pa
 mysql -u root -p < db/03_views.sql         # views
 ```
 
-Details, checks and regeneration scripts: [db/README.md](db/README.md). Design document: [docs/Design_Document_Group15.pdf](docs/Design_Document_Group15.pdf).
+Details, checks and regeneration scripts: [db/README.md](db/README.md). Design document: [docs/v2_Design_Document_Group15.pdf](docs/v2_Design_Document_Group15.pdf) (latest version; older versions keep their `vN_` prefix).
 
 | Folder | Content |
 |---|---|

@@ -15,7 +15,7 @@ Owner: Felix Hable · Database Architect & Domain Lead · Group 15 · MySQL 8.0 
 | `tools/gen_sample_data.py` | Generator for `02_sample_data.sql` (Python 3, no extra packages) |
 | `tools/gen_erd.py`, `tools/erd_query.sql` | Regenerate the ERD after schema changes |
 | `tools/check_rules.sql` | Business-rule checks on the data (all must be 0) and demo queries |
-| `tools/negative_tests.sql` | 9 statements that the constraints must reject (for the report/demo) |
+| `tools/negative_tests.sql` | 11 statements that the constraints and triggers must reject (for the report/demo) |
 
 ## Rebuild from scratch
 

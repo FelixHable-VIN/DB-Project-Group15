@@ -53,15 +53,17 @@ Problems: repeating groups (team, implants, follow-ups), multi-valued cells (sur
 | recall | recall_id; (vendor_id, reference_no) | recall_id → vendor_id, reference_no, title, reason, class, issued_date, status, closed_date | yes |
 | recall_lot | (recall_id, lot_id) | none besides the key (all-key relation) | yes (BCNF) |
 | app_user | user_id; username; staff_id (when not NULL) | user_id → password_hash, password_salt, app_role, staff_id, is_active, timestamps | yes |
-| audit_log | (audit_id, changed_at) | audit_id → all other attributes | yes |
+| audit_log | audit_id (logical key); physical PK (audit_id, changed_at), see note 6 | audit_id → changed_at, table_name, record_id, action, db_user, app_user_id, old_data, new_data | yes |
 
 ## Design decisions that keep the schema in 3NF
 
 1. **No derived or stored state.** Expiry status, recall status of an item, patient age, surgery duration and the full UDI string are *not* stored. They follow from `lot.expiry_date`, `recall_lot`, `date_of_birth`, `start_time/end_time` and product GTIN + lot number + serial number. Storing them would create transitive dependencies (item → lot → expiry). Views compute them instead.
 2. **`surgery.department_id` is not redundant.** It is the responsible department of the surgery. It cannot be derived from the operating room (shared rooms, `department_id` NULL) or from the lead surgeon (surgeons can operate for another department), so there is no FD that makes it transitive.
-3. **Implant references of a follow-up in their own table.** A first draft stored `item_id` directly in `follow_up`. Because an item is implanted in exactly one surgery, item_id → surgery_id would then hold inside `follow_up`, a transitive dependency (follow_up_id → item_id → surgery_id) that violates 3NF. The final design moves the reference to the all-key table `follow_up_item(follow_up_id, item_id)`. This also allows one follow-up to concern several implants (e.g. stem and cup of the same hip). The cross-table rule "the item was implanted in the surgery of this follow-up" is enforced by the trigger `trg_fui_same_surgery_ins/upd`, which is part of `01_schema.sql`.
+3. **Implant references of a follow-up in their own table.** A first draft stored `item_id` directly in `follow_up`. Because an item is implanted in exactly one surgery, item_id → surgery_id would then hold inside `follow_up`, a transitive dependency (follow_up_id → item_id → surgery_id) that violates 3NF. The final design moves the reference to the all-key table `follow_up_item(follow_up_id, item_id)`. This also allows one follow-up to concern several implants (e.g. stem and cup of the same hip). The cross-table rule "the item was implanted in the surgery of this follow-up" is enforced by triggers in `01_schema.sql`: `trg_fui_same_surgery_ins/upd` check new references, and `trg_fu_keep_surgery` / `trg_item_keep_surgery` block changing the surgery of a follow-up or of an item once a reference exists, so the rule cannot be broken afterwards either.
 4. **Encrypted national ID.** `national_id_enc` and `national_id_iv` are the encrypted value and its per-row IV; `national_id_hash` is a keyed hash (pepper) used as candidate key for uniqueness and exact lookup. All three describe the same attribute and depend only on patient_id, so 3NF holds.
-5. **Lookup table instead of free text** for complications, so that statistics per complication type are reliable and names are stored once.
+5. **One lead surgeon per surgery without an extra column.** The rule is enforced by a functional unique index on `IF(team_role = 'LEAD_SURGEON', surgery_id, NULL)`. A functional index adds no attribute to the relation, so `surgery_team` stays in BCNF.
+6. **`audit_log` key.** Logically, `audit_id` alone is the candidate key and determines all other attributes, so the relation is in 3NF (even BCNF). The physical primary key `(audit_id, changed_at)` exists only because MySQL requires the partitioning column in every unique key of a partitioned table; it is a superkey, not the logical key, so it creates no partial dependency.
+7. **Lookup table instead of free text** for complications, so that statistics per complication type are reliable and names are stored once.
 
 ## Rules that MySQL CHECK constraints cannot express (to be implemented as triggers)
 
@@ -76,7 +78,7 @@ MySQL CHECK constraints are evaluated per row, must be deterministic (no `CURDAT
 | Follow-up `visit_date` >= surgery date | `follow_up` BEFORE INSERT/UPDATE |
 | Recalled lot must belong to a product of the recalling vendor | `recall_lot` BEFORE INSERT |
 | `date_of_birth` <= today; supervisor_id <> staff_id | `patient`, `staff` BEFORE INSERT/UPDATE |
-| `implant_item.surgery_id` may not change once set (keeps `follow_up_item` consistent) | `implant_item` BEFORE UPDATE |
+| An implanted item cannot be moved to another surgery or back to stock (except via EXPLANTED) | `implant_item` BEFORE UPDATE |
 | Audit log rows for every change to `surgery` and `implant_item` | AFTER INSERT/UPDATE/DELETE |
 
-`follow_up_item` already has its consistency trigger (`trg_fui_same_surgery_ins`, `trg_fui_same_surgery_upd`) in `01_schema.sql`.
+The consistency triggers for `follow_up_item` (`trg_fui_same_surgery_ins`, `trg_fui_same_surgery_upd`, `trg_fu_keep_surgery`, `trg_item_keep_surgery`) already exist in `01_schema.sql`. MySQL 8 allows several triggers per table and event, so the validation triggers of Activity 2 can be added next to them (order with `FOLLOWS`/`PRECEDES` if needed).

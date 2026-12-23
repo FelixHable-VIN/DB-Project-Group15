@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Build docs/Design_Document_Group15.pdf from the db/ sources.
-Usage: python3 build_design_doc.py <db_dir> <out_dir>
+"""Build docs/<version>_Design_Document_Group15.pdf from the db/ sources.
+Usage: python3 build_design_doc.py <db_dir> <out_dir> [version, e.g. v2]
 Needs: weasyprint, markdown, matplotlib (pip install weasyprint markdown matplotlib)
 """
 import sys, os, re, html, subprocess, markdown
 db, out = sys.argv[1], sys.argv[2]
+VERSION = sys.argv[3] if len(sys.argv) > 3 else "v2"     # bump for every version sent out
+PDF_NAME = f"{VERSION}_Design_Document_Group15.pdf"
 here = os.path.dirname(os.path.abspath(__file__))
 os.makedirs(out, exist_ok=True)
 subprocess.run([sys.executable, os.path.join(here, "gantt.py"), os.path.join(out, "gantt.png")], check=True)
@@ -14,7 +16,7 @@ norm = rd("normalization.md")
 norm = norm.split("## Method", 1)[1]            # drop title block
 norm_html = markdown.markdown("## Method" + norm, extensions=["tables"])
 norm_html = re.sub(r"<h2>", "<h3>", norm_html).replace("</h2>", "</h3>")
-md = lambda t: markdown.markdown(t, extensions=["tables"])
+md = lambda t: markdown.markdown(t, extensions=["tables", "fenced_code"])
 code = lambda t: f'<pre class="code">{html.escape(t)}</pre>'
 erd = "file://" + os.path.abspath(os.path.join(db, "erd", "erd.svg"))
 gantt = "file://" + os.path.abspath(os.path.join(out, "gantt.png"))
@@ -33,7 +35,7 @@ body = f"""
     <tr><td>Dang Dang Minh</td><td>Backend &amp; Security Developer</td><td>minhdang345</td></tr>
     <tr><td>Cornu Thenard Hippolyte Bernard Marie</td><td>Frontend, Analytics &amp; QA Developer</td><td>hippolytect</td></tr>
   </table>
-  <p class="meta">Repository: <a href="{REPO}">{REPO}</a><br>Version: 25 December 2026 · DBMS: MySQL 8.0</p>
+  <p class="meta">Repository: <a href="{REPO}">{REPO}</a><br>Document version: <b>{VERSION}</b> · 23 December 2026 · DBMS: MySQL 8.0</p>
 </section>
 
 <nav class="toc">
@@ -116,13 +118,13 @@ body = f"""
 |---|---|
 | `ck_lot_expiry`, `ck_lot_received` | expiry after manufacture; receipt not before manufacture |
 | `ck_surgery_time`, `ck_surgery_duration` | end after start, at most 24 h |
-| `uq_one_lead_surgeon` | unique index on the generated column `lead_marker` = surgery_id only for LEAD_SURGEON, so at most one lead surgeon per surgery |
+| `uq_one_lead_surgeon` | functional unique index on `IF(team_role='LEAD_SURGEON', surgery_id, NULL)`, so at most one lead surgeon per surgery |
 | `ck_item_status_surgery` | IMPLANTED/EXPLANTED items must reference a surgery, items in stock, quarantine or discarded must not |
 | `ck_fu_severity`, `ck_fu_revision` | severity NONE exactly when no complication; revision only with a complication |
 | `ck_recall_closed` | closed recalls need a closing date not before the issue date |
 | `ck_patient_mrn`, `ck_department_code`, `ck_vendor_country`, `ck_product_gtin`, `ck_app_user_hash` | format checks with `REGEXP` |
 | `uq_patient_national_id` | uniqueness of the national ID through its keyed hash (ciphertext is not comparable) |
-| `trg_fui_same_surgery_ins/upd` | a follow-up may only reference implants of its own surgery (cross-table rule, therefore a trigger) |''')}
+| `trg_fui_same_surgery_ins/upd`, `trg_fu_keep_surgery`, `trg_item_keep_surgery` | a follow-up may only reference implants of its own surgery; the surgery of a follow-up or item cannot be changed afterwards while such a reference exists (cross-table rule, therefore triggers) |''')}
 
 <h3>2.3 Views</h3>
 <p>Definitions in Appendix B (<code>db/03_views.sql</code>). Views compute derived information that is deliberately not stored (expiry and recall state), and they never expose the encrypted national ID.</p>
@@ -159,7 +161,7 @@ body = f"""
 <h3>2.6 Security design</h3>
 <ul>
 <li><b>Encryption of sensitive data:</b> the national ID is stored as <code>AES_ENCRYPT(nid, key, iv)</code> with <code>block_encryption_mode = 'aes-256-cbc'</code> and a random 16-byte IV per row. A keyed hash <code>SHA2(CONCAT(pepper, nid), 256)</code> provides uniqueness and exact search without decrypting all rows. The key and pepper are passed from the Flask environment per session and are never stored in the database.</li>
-<li><b>Passwords:</b> <code>app_user.password_hash = SHA2(CONCAT(salt, password), 256)</code> with an individual 32-character salt; both encryption and hashing use MySQL functions, as required by the brief.</li>
+<li><b>Passwords:</b> <code>app_user.password_hash = SHA2(CONCAT(salt, password), 256)</code> with an individual 32-character salt; both encryption and hashing use MySQL functions, as required by the brief. Known limitation: SHA-256 is a fast hash; outside this course a slow password hash such as bcrypt or Argon2 (computed in the application) would be preferred.</li>
 <li><b>Least privilege (planned MySQL roles):</b></li>
 </ul>
 {md('''| MySQL role | Privileges (summary) |
@@ -181,9 +183,7 @@ body = f"""
 <p>All members contribute to the final report and the presentation.</p>
 
 <h3>3.2 Timeline</h3>
-{md('''| Activity | Content | Deliverable / date |
-|---|---|---|
-| Activity (as defined in the project brief) | Tasks and owners | Deliverable / date |
+{md('''| Activity (as defined in the project brief) | Tasks and owners | Deliverable / date |
 |---|---|---|
 | A1 Conceptual & Logical Design | requirements (all); ERD, 3NF, tables, keys, indexes, DDL (Felix); this document (all) | topic + repository 15.12; design document 25.12 |
 | A2 Physical Implementation | deploy schema and demo data (Felix); procedures, triggers, views, indexing, partitioning (Lai); MySQL users, privileges, encryption, Flask backend (Dang); web UI, CRUD, dashboards (Hippolyte) | final submission 27.12 |
@@ -198,7 +198,7 @@ body = f"""
 - **Implant item linked to surgery, not to patient.** The surgery carries the patient, the team and the time. Linking the item to the surgery answers "who implanted it, when and where" without redundancy.
 - **No stored derived state.** Expiry and recall state are computed in views from `lot` and `recall_lot`. A stored flag would become wrong as soon as time passes or a recall is entered.
 - **Surrogate keys plus unique natural keys.** Integer surrogate keys keep foreign keys small and stable (a lot number can be corrected without cascading), while unique constraints still prevent duplicates.
-- **Generated column for "one lead surgeon".** A unique index on `IF(team_role='LEAD_SURGEON', surgery_id, NULL)` enforces the rule declaratively; MySQL does not support partial unique indexes.
+- **Functional index for "one lead surgeon".** A functional unique index on `IF(team_role='LEAD_SURGEON', surgery_id, NULL)` enforces the rule declaratively without adding a column; MySQL has no partial (filtered) unique indexes.
 - **`follow_up_item` instead of `follow_up.item_id`.** Keeps the schema in 3NF and allows one follow-up to concern several implants (section 1.6).
 - **RESTRICT instead of CASCADE on clinical data.** Deleting a patient, surgery, lot or vendor that is still referenced is blocked; medical records have legal retention duties.
 - **Triggers where CHECK is not possible.** MySQL CHECK constraints cannot reference other tables or use `CURDATE()`, and cannot be combined with cascading foreign keys on the same column. The following rules are therefore implemented as triggers (Activity 2): expired or recalled item cannot be implanted, no OR double booking, follow-up not before surgery, recalled lot belongs to the recalling vendor, date of birth not in the future, no self-supervision, an item's surgery cannot be changed once set, and audit log entries.''')}
@@ -206,7 +206,7 @@ body = f"""
 <h3>4.2 Sample data loading approach</h3>
 {md('''Two data sets serve different purposes:
 
-1. **Demo data set (`db/02_sample_data.sql`, available now).** Generated by `db/tools/gen_sample_data.py` with a fixed random seed, so it is reproducible. All names are fictional. Contents: 6 departments, 37 staff with supervisor hierarchy, 7 operating rooms, 70 patients, 5 vendors, 13 products, 65 lots, 258 surgeries (January 2025 to January 2027, including 7 cancelled and 6 scheduled), 1,290 team assignments, 619 implant items, 579 follow-ups, 3 recalls. It contains complete demo stories: a class I pacemaker recall with 14 affected patients and recall check-ups, a class II hip cup recall with a revision surgery and quarantined stock, a closed class III recall, and stock that expires within 90 days. The generator respects every business rule (FEFO stock usage, no expired or recalled implants, no double booking of rooms or staff), so the data loads with all triggers active.
+1. **Demo data set (`db/02_sample_data.sql`, available now).** Generated by `db/tools/gen_sample_data.py` with a fixed random seed, so it is reproducible. All names are fictional. Contents: 6 departments, 37 staff with supervisor hierarchy, 7 operating rooms, 70 patients, 5 vendors, 13 products, 65 lots, 258 surgeries (January 2025 to January 2027, including 7 cancelled and 6 scheduled), 1,290 team assignments, 619 implant items, 579 follow-ups, 3 recalls. It contains complete demo stories: a class I pacemaker recall with 14 affected patients and recall check-ups, a class II hip cup recall with a revision surgery and quarantined stock, a closed class III recall, and stock that expires within 90 days. The generator respects every business rule (FEFO stock usage, no expired or recalled implants, no double booking of rooms or staff); `check_rules.sql` confirms this on the loaded data (section 4.3). The data therefore should also pass the validation triggers of Activity 2; this will be re-tested once those triggers exist.
 2. **Performance data set (A4).** A Python/Faker generator creates about 50,000 surgeries with matching team, item and follow-up rows, written as multi-row `INSERT` batches inside transactions (or CSV + `LOAD DATA INFILE`) to keep loading fast.
 
 Load order (reproducible from scratch):
@@ -223,7 +223,7 @@ The national IDs are encrypted during loading with a demo key that is set at the
 {md('''The schema and data were executed on MySQL 8.0.46 and checked with two scripts in `db/tools/`:
 
 - `check_rules.sql` tests 12 business rules on the loaded data (no OR or staff double booking, no expired or recalled implant at surgery time, no implant before goods receipt, no follow-up before surgery, every surgery has a lead surgeon, follow-up implants belong to their surgery, and more). Result: **0 violations**.
-- `negative_tests.sql` contains 9 invalid statements (expiry before manufacture, second lead surgeon, implanted item without surgery, severity without complication, follow-up implant of another surgery, end before start, closing a recall without date, duplicate national ID, deleting a referenced lot). Result: **all 9 rejected** by the constraints and trigger.''')}
+- `negative_tests.sql` contains 11 invalid statements (expiry before manufacture, second lead surgeon, implanted item without surgery, severity without complication, follow-up implant of another surgery, end before start, closing a recall without date, duplicate national ID, deleting a referenced lot, moving a follow-up with implant references to another surgery, moving a referenced implant to another surgery). Result: **all 11 rejected** by the constraints and triggers.''')}
 
 <h2 class="appendix">Appendix A: Complete DDL (db/01_schema.sql)</h2>
 {code(schema)}
@@ -233,7 +233,7 @@ The national IDs are encrypted during loading with a demo key that is set at the
 
 css = """
 @page { size: A4; margin: 18mm 16mm 18mm 16mm;
-  @bottom-center { content: "Group 15 · Design Document · page " counter(page); font-size: 8pt; color: #64748b; font-family: "DejaVu Sans", sans-serif; } }
+  @bottom-center { content: "Group 15 · Design Document {VERSION} · page " counter(page); font-size: 8pt; color: #64748b; font-family: "DejaVu Sans", sans-serif; } }
 @page erd { size: A4 landscape; margin: 10mm; }
 @page :first { @bottom-center { content: none; } }
 body { font-family: "DejaVu Sans", sans-serif; font-size: 9.6pt; line-height: 1.42; color: #0f172a; }
@@ -264,8 +264,9 @@ img.gantt { width: 100%; margin-top: 6pt; }
 h2.appendix { page-break-before: always; }
 a { color: #1d4ed8; text-decoration: none; }
 """
+css = css.replace("{VERSION}", VERSION)
 doc = f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>Design Document Group 15</title><style>{css}</style></head><body>{body}</body></html>"
-open(os.path.join(out, "Design_Document_Group15.html"), "w", encoding="utf-8").write(doc)
+open(os.path.join(out, PDF_NAME.replace(".pdf", ".html")), "w", encoding="utf-8").write(doc)
 from weasyprint import HTML
-HTML(string=doc, base_url=out).write_pdf(os.path.join(out, "Design_Document_Group15.pdf"))
-print("written", os.path.join(out, "Design_Document_Group15.pdf"))
+HTML(string=doc, base_url=out).write_pdf(os.path.join(out, PDF_NAME))
+print("written", os.path.join(out, PDF_NAME))

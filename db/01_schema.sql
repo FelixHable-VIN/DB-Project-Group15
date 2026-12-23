@@ -178,12 +178,11 @@ CREATE TABLE surgery_team (
   staff_id        INT UNSIGNED NOT NULL,
   team_role       ENUM('LEAD_SURGEON','ASSISTANT_SURGEON','ANAESTHETIST',
                        'SCRUB_NURSE','CIRCULATING_NURSE') NOT NULL,
-  -- helper column: equals surgery_id only for the lead surgeon -> UNIQUE
-  -- guarantees at most one lead surgeon per surgery (NULLs are not compared).
-  lead_marker     INT UNSIGNED AS
-                  (IF(team_role = 'LEAD_SURGEON', surgery_id, NULL)) VIRTUAL,
   CONSTRAINT pk_surgery_team PRIMARY KEY (surgery_id, staff_id),
-  CONSTRAINT uq_one_lead_surgeon UNIQUE (lead_marker),
+  -- functional unique index: the expression equals surgery_id only for the
+  -- lead surgeon, so at most one lead surgeon per surgery (NULLs are not
+  -- compared). No extra column in the logical table (MySQL >= 8.0.13).
+  CONSTRAINT uq_one_lead_surgeon UNIQUE ((IF(team_role = 'LEAD_SURGEON', surgery_id, NULL))),
   CONSTRAINT fk_team_surgery FOREIGN KEY (surgery_id)
     REFERENCES surgery (surgery_id) ON UPDATE CASCADE ON DELETE CASCADE,
   CONSTRAINT fk_team_staff FOREIGN KEY (staff_id)
@@ -270,7 +269,7 @@ CREATE TABLE follow_up_item (
   -- "item was implanted in the follow-up's surgery": trigger below.
 ) ENGINE=InnoDB;
 
--- Integrity trigger that belongs to the 3NF design above (all other
+-- Integrity triggers that belong to the 3NF design above (all other
 -- triggers: Database Logic role). The referenced item must have been
 -- implanted in the surgery the follow-up documents.
 DELIMITER //
@@ -290,6 +289,25 @@ BEGIN
                  WHERE f.follow_up_id = NEW.follow_up_id AND i.item_id = NEW.item_id) THEN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'follow_up_item: item was not implanted in the surgery of this follow-up';
+  END IF;
+END//
+-- The same rule must survive later changes on the other two tables:
+CREATE TRIGGER trg_fu_keep_surgery BEFORE UPDATE ON follow_up
+FOR EACH ROW
+BEGIN
+  IF NOT (NEW.surgery_id <=> OLD.surgery_id)
+     AND EXISTS (SELECT 1 FROM follow_up_item WHERE follow_up_id = OLD.follow_up_id) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'follow_up: surgery cannot change while implants are referenced (follow_up_item)';
+  END IF;
+END//
+CREATE TRIGGER trg_item_keep_surgery BEFORE UPDATE ON implant_item
+FOR EACH ROW
+BEGIN
+  IF NOT (NEW.surgery_id <=> OLD.surgery_id)
+     AND EXISTS (SELECT 1 FROM follow_up_item WHERE item_id = OLD.item_id) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'implant_item: surgery cannot change while follow-ups reference this item';
   END IF;
 END//
 DELIMITER ;

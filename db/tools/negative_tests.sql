@@ -1,4 +1,4 @@
--- Each statement must FAIL (constraint demo). Run with: mysql --force < negative_tests.sql
+-- Each of the 11 statements must FAIL (constraint demo). Run with: mysql --force < negative_tests.sql
 USE implant_tracking;
 INSERT INTO lot (product_id, lot_number, manufacture_date, expiry_date, received_date)
   VALUES (1, 'BAD-1', '2026-01-01', '2025-01-01', '2026-02-01');              -- ck_lot_expiry
@@ -17,3 +17,7 @@ INSERT INTO patient (mrn, national_id_enc, national_id_iv, national_id_hash, fir
   SELECT 'MRN9999999', national_id_enc, national_id_iv, national_id_hash, 'Dup', 'Dup', '1980-01-01', 'M'
   FROM patient WHERE patient_id=1;                                              -- uq_patient_national_id
 DELETE FROM lot WHERE lot_id=1;                                                 -- fk_item_lot (RESTRICT)
+UPDATE follow_up SET surgery_id = surgery_id + 1
+  WHERE follow_up_id = (SELECT MIN(follow_up_id) FROM follow_up_item);       -- trg_fu_keep_surgery
+UPDATE implant_item SET surgery_id = (SELECT MAX(surgery_id) FROM surgery WHERE status='COMPLETED')
+  WHERE item_id = (SELECT MIN(item_id) FROM follow_up_item);                  -- trg_item_keep_surgery

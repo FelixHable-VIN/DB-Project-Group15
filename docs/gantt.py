@@ -37,14 +37,17 @@ for i, (act, t, o, s, e) in enumerate(tasks):
     labels.append((y, f"{act}  {t}"))
 ax.set_yticks([y for y, _ in labels]); ax.set_yticklabels([l for _, l in labels], fontsize=8.5)
 for k, (m, txt) in enumerate(miles):
-    x = mdates.date2num(m) + 1  # end of day
+    x = mdates.date2num(m) + 0.5  # middle of the deadline day = its tick
     ax.axvline(x, color="#dc2626", lw=1, ls="--")
-    ax.text(x, len(tasks) - 0.45 + 0.45 * (k % 2), txt, rotation=0, fontsize=7.5, color="#dc2626", ha="center", va="bottom")
-ax.xaxis.set_major_locator(mdates.DayLocator()); ax.xaxis.set_major_formatter(mdates.DateFormatter("%d.%m"))
+    ax.text(x, len(tasks) - 0.5 + 0.4 * (k % 3), f"{txt} ({m:%d.%m})", rotation=0, fontsize=7.5, color="#dc2626", ha="center", va="bottom", bbox=dict(facecolor="white", edgecolor="none", pad=1.2))
+days = [d(12,13) + timedelta(days=k) for k in range(17)]   # tick in the middle of each day cell
+ax.set_xticks([mdates.date2num(x) + 0.5 for x in days]); ax.set_xticklabels([x.strftime("%d.%m") for x in days])
+for x in days: ax.axvline(mdates.date2num(x), color="#f1f5f9", lw=0.6, zorder=0)  # day boundaries
 plt.setp(ax.get_xticklabels(), fontsize=7.5)
 ax.set_xlim(mdates.date2num(d(12,13)), mdates.date2num(d(12,30)))
-ax.set_ylim(-0.7, len(tasks) + 0.6)
-ax.grid(axis="x", color="#e5e7eb"); ax.set_axisbelow(True)
+ax.set_xlabel("Bars cover whole days (start of first day to end of last day); dashed line = deadline day", fontsize=7.5, color="#475569")
+ax.set_ylim(-0.7, len(tasks) + 0.9)
+ax.set_axisbelow(True)
 for sp in ("top", "right"): ax.spines[sp].set_visible(False)
 handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in OWN.values()]
 ax.legend(handles, [NAMES[k] for k in OWN], loc="lower left", fontsize=7.5, frameon=False, ncol=5, bbox_to_anchor=(0, -0.16))
