@@ -14,7 +14,7 @@ tasks = [  # activity, task, owner, start, end (inclusive)
  ("A1", "ERD, normalization to 3NF, DDL", "Felix", d(12,16), d(12,23)),
  ("A1", "Design document (PDF)", "All", d(12,22), d(12,25)),
  ("A2", "Deploy schema, load demo data", "Felix", d(12,18), d(12,23)),
- ("A2", "Procedures, triggers, views", "Lai", d(12,21), d(12,25)),
+ ("A2", "Procedures, triggers, further views", "Lai", d(12,21), d(12,25)),
  ("A2", "Indexing, partitioning", "Lai", d(12,23), d(12,25)),
  ("A2", "MySQL roles, privileges, encryption", "Dang", d(12,22), d(12,25)),
  ("A2", "Flask backend, authentication", "Dang", d(12,21), d(12,26)),

@@ -14,7 +14,7 @@ UNION ALL SELECT 'classI_pm_patients', COUNT(DISTINCT s.patient_id) FROM recall 
 UNION ALL SELECT 'classI_recall_checkups', COUNT(*) FROM follow_up WHERE notes LIKE 'Recall check%'
 UNION ALL SELECT 'classII_revision', COUNT(*) FROM surgery WHERE procedure_name LIKE 'Revision%'
 UNION ALL SELECT 'classII_quarantined', COUNT(*) FROM implant_item i JOIN recall_lot rl USING(lot_id) JOIN recall r USING(recall_id) WHERE r.recall_class='II' AND i.status='QUARANTINED'
-UNION ALL SELECT 'classIII_closed', COUNT(*) FROM recall WHERE recall_class='III' AND status='CLOSED'
+UNION ALL SELECT 'classIII_closed', COUNT(*) FROM recall WHERE recall_class='III' AND closed_date IS NOT NULL
 UNION ALL SELECT 'expiring_90d_rows', COUNT(*) FROM v_stock_expiring_90d;
 SELECT MIN(start_time), MAX(start_time) FROM surgery;
 SELECT 'partitions', GROUP_CONCAT(partition_name ORDER BY partition_ordinal_position) FROM information_schema.partitions WHERE table_schema='implant_tracking' AND table_name='audit_log';

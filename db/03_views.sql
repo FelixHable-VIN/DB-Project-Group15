@@ -13,7 +13,7 @@ SELECT i.item_id, i.serial_number, i.status, i.surgery_id, i.implant_site,
        p.product_id, p.name AS product_name, p.category, v.vendor_id, v.name AS vendor_name,
        (l.expiry_date <= CURDATE()) AS is_expired,
        EXISTS (SELECT 1 FROM recall_lot rl JOIN recall r ON r.recall_id = rl.recall_id
-               WHERE rl.lot_id = l.lot_id AND r.status = 'OPEN') AS in_open_recall,
+               WHERE rl.lot_id = l.lot_id AND r.closed_date IS NULL) AS in_open_recall,
        EXISTS (SELECT 1 FROM recall_lot rl WHERE rl.lot_id = l.lot_id) AS is_recalled,
        -- any recall (open or closed) blocks further use of the lot, same rule
        -- as the implant validation trigger
@@ -29,7 +29,8 @@ JOIN vendor v  ON v.vendor_id = p.vendor_id;
 -- 2. Recall impact: every implanted item of a recalled lot with patient,
 --    lead surgeon, department and the latest follow-up.
 CREATE OR REPLACE VIEW v_recall_impact AS
-SELECT r.recall_id, r.reference_no, r.recall_class, r.issued_date, r.status AS recall_status,
+SELECT r.recall_id, r.reference_no, r.recall_class, r.issued_date,
+       IF(r.closed_date IS NULL, 'OPEN', 'CLOSED') AS recall_status,
        i.item_id, i.serial_number, i.status AS item_status, l.lot_number, p.name AS product_name,
        s.surgery_id, DATE(s.start_time) AS surgery_date, d.code AS department_code,
        pa.patient_id, pa.mrn, pa.first_name AS patient_first_name, pa.last_name AS patient_last_name,

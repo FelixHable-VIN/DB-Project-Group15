@@ -12,7 +12,7 @@ INSERT INTO follow_up_item (follow_up_id, item_id)
   SELECT 1, item_id FROM implant_item WHERE surgery_id <> (SELECT surgery_id FROM follow_up WHERE follow_up_id=1) LIMIT 1;  -- trg_fui_same_surgery_ins
 INSERT INTO surgery (patient_id, or_id, department_id, procedure_name, start_time, end_time)
   VALUES (1, 1, 1, 'Test', '2026-12-20 10:00', '2026-12-20 09:00');            -- ck_surgery_time
-UPDATE recall SET status='CLOSED' WHERE recall_id=2;                            -- ck_recall_closed
+UPDATE recall SET closed_date = issued_date - INTERVAL 1 DAY WHERE recall_id=2;  -- ck_recall_closed
 INSERT INTO patient (mrn, national_id_enc, national_id_iv, national_id_hash, first_name, last_name, date_of_birth, sex)
   SELECT 'MRN9999999', national_id_enc, national_id_iv, national_id_hash, 'Dup', 'Dup', '1980-01-01', 'M'
   FROM patient WHERE patient_id=1;                                              -- uq_patient_national_id

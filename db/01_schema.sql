@@ -323,15 +323,13 @@ CREATE TABLE recall (
   reason          TEXT         NOT NULL,
   recall_class    ENUM('I','II','III') NOT NULL,   -- I = most serious
   issued_date     DATE         NOT NULL,
-  status          ENUM('OPEN','CLOSED') NOT NULL DEFAULT 'OPEN',
-  closed_date     DATE         NULL,
+  closed_date     DATE         NULL,             -- NULL = recall still open
+  -- no status column: open/closed is derived from closed_date (3NF)
   CONSTRAINT pk_recall PRIMARY KEY (recall_id),
   CONSTRAINT uq_recall_reference UNIQUE (vendor_id, reference_no),
   CONSTRAINT fk_recall_vendor FOREIGN KEY (vendor_id)
     REFERENCES vendor (vendor_id) ON UPDATE CASCADE ON DELETE RESTRICT,
-  CONSTRAINT ck_recall_closed CHECK (
-       (status = 'OPEN'   AND closed_date IS NULL)
-    OR (status = 'CLOSED' AND closed_date IS NOT NULL AND closed_date >= issued_date))
+  CONSTRAINT ck_recall_closed CHECK (closed_date IS NULL OR closed_date >= issued_date)
 ) ENGINE=InnoDB;
 
 CREATE TABLE recall_lot (
@@ -355,7 +353,7 @@ CREATE TABLE app_user (
   password_hash   CHAR(64)     NOT NULL,
   password_salt   CHAR(32)     NOT NULL,
   app_role        ENUM('admin','surgeon','stock_clerk','quality_officer') NOT NULL,
-  staff_id        INT UNSIGNED NULL,               -- 1:0..1 to staff
+  staff_id        INT UNSIGNED NULL,               -- 0..1 : 0..1 to staff
   is_active       BOOLEAN      NOT NULL DEFAULT TRUE,
   created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   last_login      DATETIME     NULL,

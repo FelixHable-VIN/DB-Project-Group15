@@ -19,7 +19,7 @@ UNION ALL SELECT 'items on non-completed surgery', COUNT(*) FROM implant_item i 
 UNION ALL SELECT 'recall lot of other vendor', COUNT(*) FROM recall_lot rl JOIN recall r USING(recall_id) JOIN lot l USING(lot_id)
  JOIN product p USING(product_id) WHERE p.vendor_id<>r.vendor_id
 UNION ALL SELECT 'stock of open recall not quarantined', COUNT(*) FROM implant_item i JOIN recall_lot USING(lot_id) JOIN recall r USING(recall_id)
- WHERE r.status='OPEN' AND i.status='IN_STOCK'
+ WHERE r.closed_date IS NULL AND i.status='IN_STOCK'
 UNION ALL SELECT 'follow-up item of other surgery', COUNT(*) FROM follow_up_item fi JOIN follow_up f USING(follow_up_id)
  JOIN implant_item i USING(item_id) WHERE NOT (i.surgery_id <=> f.surgery_id)
 UNION ALL SELECT 'self-supervision', COUNT(*) FROM staff WHERE supervisor_id=staff_id;

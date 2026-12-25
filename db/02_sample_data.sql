@@ -3040,10 +3040,10 @@ INSERT INTO follow_up_item (follow_up_id, item_id) VALUES
   (572, 266),
   (573, 373);
 
-INSERT INTO recall (recall_id, vendor_id, reference_no, title, reason, recall_class, issued_date, status, closed_date) VALUES
-  (1, 5, 'RV-FSN-2025-07', 'DES-3018 stent: incorrect diameter on outer carton', 'Outer carton of the affected lot is labelled 3.5 mm although the device is 3.0 mm. Device itself conforms to specification.', 'III', '2025-08-12', 'CLOSED', '2025-10-01'),
-  (2, 1, 'HX-FSCA-2026-03', 'HX Acetabular Cup: liner locking mechanism may disengage', 'Increased reports of polyethylene liner dissociation from the HX cup shell, which can lead to dislocation and revision surgery.', 'II', '2026-10-06', 'OPEN', NULL),
-  (3, 2, 'NP-URG-2026-11', 'DR200 pacemaker: premature battery depletion', 'A capacitor defect can cause rapid battery depletion without prior elective replacement indicator. Patients must be checked within 30 days.', 'I', '2026-11-20', 'OPEN', NULL);
+INSERT INTO recall (recall_id, vendor_id, reference_no, title, reason, recall_class, issued_date, closed_date) VALUES
+  (1, 5, 'RV-FSN-2025-07', 'DES-3018 stent: incorrect diameter on outer carton', 'Outer carton of the affected lot is labelled 3.5 mm although the device is 3.0 mm. Device itself conforms to specification.', 'III', '2025-08-12', '2025-10-01'),
+  (2, 1, 'HX-FSCA-2026-03', 'HX Acetabular Cup: liner locking mechanism may disengage', 'Increased reports of polyethylene liner dissociation from the HX cup shell, which can lead to dislocation and revision surgery.', 'II', '2026-10-06', NULL),
+  (3, 2, 'NP-URG-2026-11', 'DR200 pacemaker: premature battery depletion', 'A capacitor defect can cause rapid battery depletion without prior elective replacement indicator. Patients must be checked within 30 days.', 'I', '2026-11-20', NULL);
 
 INSERT INTO recall_lot (recall_id, lot_id) VALUES
   (1, 56),

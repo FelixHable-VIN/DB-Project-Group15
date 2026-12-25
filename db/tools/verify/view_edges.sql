@@ -9,8 +9,8 @@ INSERT INTO lot (lot_id, product_id, lot_number, manufacture_date, expiry_date, 
  (905, 1, 'T-91', '2021-01-01', CURDATE() + INTERVAL 91 DAY, '2021-02-01');
 INSERT INTO implant_item (item_id, lot_id, serial_number, status) VALUES
  (9001,901,'T1','IN_STOCK'),(9002,902,'T2','IN_STOCK'),(9003,903,'T3','IN_STOCK'),(9004,904,'T4','IN_STOCK'),(9005,905,'T5','IN_STOCK');
-INSERT INTO recall (recall_id, vendor_id, reference_no, title, reason, recall_class, issued_date, status, closed_date)
- VALUES (901, 1, 'T-REF', 't', 't', 'III', '2024-06-01', 'CLOSED', '2024-07-01');
+INSERT INTO recall (recall_id, vendor_id, reference_no, title, reason, recall_class, issued_date, closed_date)
+ VALUES (901, 1, 'T-REF', 't', 't', 'III', '2024-06-01', '2024-07-01');
 INSERT INTO recall_lot VALUES (901, 901);
 SELECT 'item_state', item_id, is_expired, is_recalled, in_open_recall, usability FROM v_implant_item_state WHERE item_id BETWEEN 9001 AND 9005;
 SELECT 'expiring', lot_number, days_left, items_in_stock FROM v_stock_expiring_90d WHERE lot_id >= 901;

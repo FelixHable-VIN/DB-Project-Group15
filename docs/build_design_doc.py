@@ -5,7 +5,7 @@ Needs: weasyprint, markdown, matplotlib (pip install weasyprint markdown matplot
 """
 import sys, os, re, html, subprocess, markdown
 db, out = sys.argv[1], sys.argv[2]
-VERSION = sys.argv[3] if len(sys.argv) > 3 else "v4"     # bump for every version sent out
+VERSION = sys.argv[3] if len(sys.argv) > 3 else "v5"     # bump for every version sent out
 PDF_NAME = f"{VERSION}_Design_Document_Group15.pdf"
 here = os.path.dirname(os.path.abspath(__file__))
 os.makedirs(out, exist_ok=True)
@@ -52,7 +52,7 @@ body = f"""
 
 <h2>1. Conceptual &amp; Logical Design</h2>
 <h3>1.1 Problem statement</h3>
-<p>Hospitals often document implants incompletely. When a manufacturer recalls a production lot, staff cannot quickly answer basic safety questions: which patients received a device from this lot, who implanted it, and how are those patients doing now? Our system records every implant at lot and serial-number level, from the vendor through hospital stock to the surgery, the surgical team and the patient's follow-up. Constraints and triggers make incomplete or unsafe documentation impossible (for example implanting an expired or recalled device), and a recall becomes a single query that lists every affected patient, surgeon and department.</p>
+<p>Hospitals often document implants incompletely. When a manufacturer recalls a production lot, staff cannot quickly answer basic safety questions: which patients received a device from this lot, who implanted it, and how are those patients doing now? Our system records every implant at lot and serial-number level, from the vendor through hospital stock to the surgery, the surgical team and the patient's follow-up. Constraints and validation triggers (planned for Activity 2) are designed to make incomplete or unsafe documentation impossible (for example implanting an expired or recalled device), and a recall becomes a single query that lists every affected patient, surgeon and department.</p>
 
 <h3>1.2 Functional requirements</h3>
 {md('''| ID | Requirement |
@@ -69,7 +69,7 @@ body = f"""
 <h3>1.3 Non-functional requirements</h3>
 {md('''| ID | Requirement | How the design supports it |
 |---|---|---|
-| N1 | **Data integrity** | PK, FK, NOT NULL, UNIQUE and CHECK constraints in every table; validation triggers for cross-table rules (section 4.1) |
+| N1 | **Data integrity** | primary key and NOT NULL columns in every table; foreign keys, UNIQUE and CHECK constraints wherever the domain requires them (the partitioned audit_log cannot have foreign keys); validation triggers for cross-table rules (section 4.1) |
 | N2 | **Security** | AES-256 encryption of the national ID, salted SHA-256 password hashes, least-privilege MySQL roles, prepared statements in Flask |
 | N3 | **Performance** | Key queries stay fast on about 50,000 synthetic surgeries; indexes for the main access paths, yearly partitioning of the audit log, EXPLAIN before/after tuning |
 | N4 | **Usability** | Web interface for clinical and stock staff without SQL knowledge; views deliver ready-to-display result sets |
@@ -121,7 +121,7 @@ body = f"""
 | `uq_one_lead_surgeon` | functional unique index on `IF(team_role='LEAD_SURGEON', surgery_id, NULL)`, so at most one lead surgeon per surgery |
 | `ck_item_status_surgery` | IMPLANTED/EXPLANTED items must reference a surgery, items in stock, quarantine or discarded must not |
 | `ck_fu_severity`, `ck_fu_revision` | severity NONE exactly when no complication; revision only with a complication |
-| `ck_recall_closed` | closed recalls need a closing date not before the issue date |
+| `ck_recall_closed` | closing date not before the issue date; a recall is open while `closed_date` is NULL (no separate status column, see section 1.6) |
 | `ck_patient_mrn`, `ck_department_code`, `ck_vendor_country`, `ck_product_gtin`, `ck_app_user_hash` | format checks with `REGEXP` |
 | `uq_patient_national_id` | uniqueness of the national ID through its keyed hash (ciphertext is not comparable) |
 | `trg_fui_same_surgery_ins/upd`, `trg_fu_keep_surgery`, `trg_item_keep_surgery` | a follow-up may only reference implants of its own surgery; the surgery of a follow-up or item cannot be changed afterwards while such a reference exists (cross-table rule, therefore triggers) |''')}
@@ -176,8 +176,8 @@ body = f"""
 <h3>3.1 Responsibilities</h3>
 {md('''| Member | Role | Responsibilities |
 |---|---|---|
-| Hable Felix Lukas | Database Architect & Domain Lead | requirements analysis, ERD, normalization to 3NF, DDL and constraints, demo sample data, healthcare domain input |
-| Lai Duc Minh | Database Logic & Performance Engineer | stored procedures (`register_surgery`, `update_surgery`, `recall_impact`), validation and audit triggers, views, 50k bulk data generator, indexing, partitioning, EXPLAIN analysis |
+| Hable Felix Lukas | Database Architect & Domain Lead | requirements analysis, ERD, normalization to 3NF, DDL and constraints, demo sample data, initial reporting views (`03_views.sql`), healthcare domain input |
+| Lai Duc Minh | Database Logic & Performance Engineer | stored procedures (`register_surgery`, `update_surgery`, `recall_impact`), validation and audit triggers, further views and tuning of the existing ones, 50k bulk data generator, indexing, partitioning, EXPLAIN analysis |
 | Dang Dang Minh | Backend & Security Developer | Flask application, authentication and role-based access, MySQL users and privileges, encryption in the application, prepared statements |
 | Cornu Thenard Hippolyte Bernard Marie | Frontend, Analytics & QA Developer | web UI, CRUD pages, dashboards and charts, end-to-end testing, presentation slides |''')}
 <p>All members contribute to the final report and the presentation.</p>
@@ -186,7 +186,7 @@ body = f"""
 {md('''| Activity (as defined in the project brief) | Tasks and owners | Deliverable / date |
 |---|---|---|
 | A1 Conceptual & Logical Design | requirements (all); ERD, 3NF, tables, keys, indexes, DDL (Felix); this document (all) | topic + repository 15.12; design document 25.12 |
-| A2 Physical Implementation | deploy schema and demo data (Felix); procedures, triggers, views, indexing, partitioning (Lai); MySQL users, privileges, encryption, Flask backend (Dang); web UI, CRUD, dashboards (Hippolyte) | final submission 27.12 |
+| A2 Physical Implementation | deploy schema, demo data and the initial reporting views (Felix); procedures, triggers, further views, indexing, partitioning (Lai); MySQL users, privileges, encryption, Flask backend (Dang); web UI, CRUD, dashboards (Hippolyte) | final submission 27.12 |
 | A3 Verification & Validation | constraint and referential-integrity tests (Felix); end-to-end tests of all functions (Hippolyte) | final submission 27.12 |
 | A4 Performance Testing | 50,000-surgery bulk data, query optimisation, EXPLAIN / timings before and after (Lai) | final submission 27.12 |
 | A5 Final Presentation | report and slides (all, coordinated by Hippolyte); 10–15 min demo of CRUD, reporting and admin functions; incorporate peer feedback | slides + report 27.12; presentation 28.12 |''')}
@@ -200,7 +200,7 @@ body = f"""
 - **Surrogate keys plus unique natural keys.** Integer surrogate keys keep foreign keys small and stable (a lot number can be corrected without cascading), while unique constraints still prevent duplicates.
 - **Functional index for "one lead surgeon".** A functional unique index on `IF(team_role='LEAD_SURGEON', surgery_id, NULL)` enforces the rule declaratively without adding a column; MySQL has no partial (filtered) unique indexes.
 - **`follow_up_item` instead of `follow_up.item_id`.** Keeps the schema in 3NF and allows one follow-up to concern several implants (section 1.6).
-- **RESTRICT instead of CASCADE on clinical data.** Deleting a patient, surgery, lot or vendor that is still referenced is blocked; medical records have legal retention duties.
+- **RESTRICT instead of CASCADE on clinical data.** Deleting a patient, surgery, lot or vendor that is still referenced by clinical records (surgeries, implants, follow-ups, recalls) is blocked; medical records have legal retention duties. Only pure dependants are deleted with their parent: team assignments, recall-lot links and follow-up item links.
 - **Triggers where CHECK is not possible.** MySQL CHECK constraints cannot reference other tables or use `CURDATE()`, and cannot be combined with cascading foreign keys on the same column. The following rules will therefore be implemented as triggers in Activity 2: expired or recalled item cannot be implanted, no OR double booking, follow-up not before surgery, recalled lot belongs to the recalling vendor, date of birth not in the future, no self-supervision, an item's surgery cannot be changed once set, and audit log entries.''')}
 
 <h3>4.2 Sample data loading approach</h3>

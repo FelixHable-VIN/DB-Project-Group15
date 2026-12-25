@@ -121,21 +121,21 @@ for p in products:
                          mfg=m2, exp=exp, rec=rec, used=0, cap=0))
 def lot_of(product, mfg_index): return lots[(product-1)*5 + mfg_index]
 
-# recalls: id, vendor, ref, title, reason, class, issued, status, closed, [lot ids]
+# recalls: id, vendor, ref, title, reason, class, issued, closed (None = open), [lot ids]
 recalls = [
  (1,5,"RV-FSN-2025-07","DES-3018 stent: incorrect diameter on outer carton",
   "Outer carton of the affected lot is labelled 3.5 mm although the device is 3.0 mm. Device itself conforms to specification.",
-  "III", date(2025,8,12), "CLOSED", date(2025,10,1), [lot_of(12,0)["id"]]),
+  "III", date(2025,8,12), date(2025,10,1), [lot_of(12,0)["id"]]),
  (2,1,"HX-FSCA-2026-03","HX Acetabular Cup: liner locking mechanism may disengage",
   "Increased reports of polyethylene liner dissociation from the HX cup shell, which can lead to dislocation and revision surgery.",
-  "II", date(2026,10,6), "OPEN", None, [lot_of(2,2)["id"], lot_of(2,3)["id"]]),
+  "II", date(2026,10,6), None, [lot_of(2,2)["id"], lot_of(2,3)["id"]]),
  (3,2,"NP-URG-2026-11","DR200 pacemaker: premature battery depletion",
   "A capacitor defect can cause rapid battery depletion without prior elective replacement indicator. Patients must be checked within 30 days.",
-  "I", date(2026,11,20), "OPEN", None, [lot_of(7,1)["id"]]),
+  "I", date(2026,11,20), None, [lot_of(7,1)["id"]]),
 ]
 recall_issue = {}   # lot_id -> issued date
 for r in recalls:
-    for l in r[9]: recall_issue[l] = r[6]
+    for l in r[8]: recall_issue[l] = r[6]
 
 # ------------------------------------------------------------ patients
 PROV = ["001","079","048","031","092","036","038","040"]   # province codes (CCCD)
@@ -247,7 +247,7 @@ while day < TODAY:
     day += timedelta(days=rnd.choice([1,1,2]))
 
 # Revision case for recall 2: a patient with a recalled HX cup dislocates
-recalled_cup_lots = set(recalls[1][9])
+recalled_cup_lots = set(recalls[1][8])
 cup_items = [it for it in items if it["lot"] in recalled_cup_lots and it["status"]=="IMPLANTED"]
 rev_src = cup_items[0]
 src_surg = surgeries[rev_src["surgery"]-1]
@@ -268,7 +268,7 @@ for l in lots:
     n = rnd.randint(1, 4)
     for _ in range(n):
         if l["id"] in recall_issue and recall_issue[l["id"]] <= TODAY:
-            st = "QUARANTINED" if recalls[[r[0] for r in recalls if l["id"] in r[9]][0]-1][7] == "OPEN" else "DISCARDED"
+            st = "QUARANTINED" if recalls[[r[0] for r in recalls if l["id"] in r[8]][0]-1][7] is None else "DISCARDED"
         elif l["exp"] <= TODAY: st = "DISCARDED"
         else: st = "IN_STOCK"
         new_item(l, st)
@@ -312,7 +312,7 @@ followups.append([src_surg["id"], rev_src["id"], next(m for (sid,m,r) in team if
                   date(2026,11,3), 5, "SEVERE", True,
                   "Recurrent dislocation; X-ray shows liner dissociation (cup lot under recall HX-FSCA-2026-03). Revision planned."])
 # the DR200 recall: patients checked after the urgent notice
-pm_lot = recalls[2][9][0]
+pm_lot = recalls[2][8][0]
 for it in items:
     if it["lot"] == pm_lot and it["status"] == "IMPLANTED":
         s = surgeries[it["surgery"]-1]
@@ -383,8 +383,8 @@ insert("complication_type", ["complication_type_id","code","name","is_device_rel
 insert("follow_up", ["follow_up_id","surgery_id","recorded_by","visit_date","complication_type_id","severity","revision_required","notes"],
        [[n+1, f[0]] + f[2:] for n, f in enumerate(followups)])
 insert("follow_up_item", ["follow_up_id","item_id"], [(n+1, f[1]) for n, f in enumerate(followups) if f[1] is not None])
-insert("recall", ["recall_id","vendor_id","reference_no","title","reason","recall_class","issued_date","status","closed_date"], [r[:9] for r in recalls])
-insert("recall_lot", ["recall_id","lot_id"], [(r[0], l) for r in recalls for l in r[9]])
+insert("recall", ["recall_id","vendor_id","reference_no","title","reason","recall_class","issued_date","closed_date"], [r[:8] for r in recalls])
+insert("recall_lot", ["recall_id","lot_id"], [(r[0], l) for r in recalls for l in r[8]])
 insert("app_user", ["user_id","username","password_hash","password_salt","app_role","staff_id","is_active","created_at","last_login"], users)
 emit("COMMIT;")
 print("\n".join(out))
