@@ -5,7 +5,7 @@ Needs: weasyprint, markdown, matplotlib (pip install weasyprint markdown matplot
 """
 import sys, os, re, html, subprocess, markdown
 db, out = sys.argv[1], sys.argv[2]
-VERSION = sys.argv[3] if len(sys.argv) > 3 else "v3"     # bump for every version sent out
+VERSION = sys.argv[3] if len(sys.argv) > 3 else "v4"     # bump for every version sent out
 PDF_NAME = f"{VERSION}_Design_Document_Group15.pdf"
 here = os.path.dirname(os.path.abspath(__file__))
 os.makedirs(out, exist_ok=True)
@@ -81,11 +81,11 @@ body = f"""
 {md('''| Entity | Meaning | Key relationships |
 |---|---|---|
 | department | Hospital department | 1:N staff, 1:N surgery, 1:N operating_room |
-| staff | Surgeon, assistant, anaesthetist or nurse | N:1 department; recursive supervisor (1:N); 1:0..1 app_user |
+| staff | Surgeon, assistant, anaesthetist or nurse | N:1 department; recursive supervisor (1:N); 0..1 app_user |
 | operating_room | Operating room / cath lab | 1:N surgery |
 | patient | Patient master data, national ID encrypted | 1:N surgery |
 | surgery | One procedure for one patient in one room, with time slot | M:N staff via surgery_team; 1:N implant_item; 1:N follow_up |
-| surgery_team | Associative: staff on a surgery with team role | at most one LEAD_SURGEON per surgery (unique index); at least one is required by `register_surgery` |
+| surgery_team | Associative: staff on a surgery with team role | at most one LEAD_SURGEON per surgery (unique index); at least one will be required by the planned `register_surgery` procedure |
 | vendor | Manufacturer / supplier | 1:N product, 1:N recall |
 | product | Implant type (catalogue number, GTIN, risk class) | 1:N lot |
 | lot | Production lot with manufacture, expiry and receipt date | 1:N implant_item; M:N recall via recall_lot |
@@ -96,7 +96,7 @@ body = f"""
 | recall | Field safety notice of a vendor | M:N lot via recall_lot |
 | recall_lot | Associative: lots affected by a recall | |
 | app_user | Web login with application role | 0..1 : 0..1 staff (admin and stock accounts may have no staff record) |
-| audit_log | Change log written by triggers | none (partitioned table) |''')}
+| audit_log | Change log, to be written by the planned audit triggers | none (partitioned table) |''')}
 
 <h3>1.5 Entity-Relationship Diagram</h3>
 <p>Crow's foot notation, generated directly from the implemented schema (so diagram and DDL cannot drift apart). <b>PK</b> = primary key, <b>FK</b> = foreign key, <b>UQ</b> = unique, <b>?</b> = nullable. Colours group subject areas: organisation (blue), patient (red), surgery (yellow), supply chain (green), follow-up (purple), recall (orange), system (grey). A full-resolution PNG/SVG and the Graphviz and Mermaid sources are in <code>db/erd/</code>.</p>
@@ -128,39 +128,39 @@ body = f"""
 
 <h3>2.3 Views</h3>
 <p>Definitions in Appendix B (<code>db/03_views.sql</code>). Views compute derived information that is deliberately not stored (expiry and recall state), and they never expose the encrypted national ID.</p>
-{md('''| View | Purpose | Used by |
+{md('''| View | Purpose | Intended use |
 |---|---|---|
 | `v_implant_item_state` | every item with lot, product, vendor, `is_expired`, `is_recalled`, `in_open_recall` and a derived `usability` (USABLE / BLOCKED_RECALL / BLOCKED_EXPIRED / current status) | stock pages, implant selection in surgery registration |
 | `v_recall_impact` | per recall: affected implanted items, patient, lead surgeon, department, latest follow-up (window function `ROW_NUMBER`) | recall page, `recall_impact(recall_id)` procedure |
-| `v_stock_expiring_90d` | lots with items in stock that expire within 90 days | stock dashboard |
+| `v_stock_expiring_90d` | lots that are not recalled and have items in stock that expire within 90 days | stock dashboard |
 | `v_complication_rate_product` | implanted items and device-related complication rate per product and vendor | quality analytics, charts |
-| `v_or_utilization_daily` | surgeries and booked minutes per OR and day (share of a 10-hour OR day) | OR analytics |
-| `v_department_monthly_stats` | completed surgeries and implants per department and month; `RANK()` within the month, year-to-date running total (`SUM() OVER`), change vs. previous month (`LAG`) | monthly/annual reports and charts |''')}
-<p>Daily statistics come from <code>v_or_utilization_daily</code>, monthly and annual statistics from <code>v_department_monthly_stats</code>; further GROUP BY / window-function reports are added with the web analytics (A2).</p>
+| `v_or_utilization_daily` | surgeries and booked minutes per OR and day, counted on the start day (share of a 10-hour OR day) | OR analytics |
+| `v_department_monthly_stats` | completed surgeries and implants per department and month; `RANK()` within the month, year-to-date running total (`SUM() OVER`), change vs. the department's previous month with surgeries (`LAG`) | monthly/annual reports and charts |''')}
+<p>Daily statistics come from <code>v_or_utilization_daily</code>, monthly and annual statistics from <code>v_department_monthly_stats</code>; further GROUP BY / window-function reports will be added with the web analytics (A2).</p>
 
 <h3>2.4 Indexes</h3>
 <p>InnoDB indexes every primary key, unique constraint and foreign key column automatically. These cover the recall path (<code>recall_lot.lot_id → implant_item.lot_id → surgery → patient</code>), barcode lookup by <code>(lot_id, serial_number)</code> and national-ID search by hash. Additional secondary indexes:</p>
 {md('''| Index | Columns | Query it supports |
 |---|---|---|
-| `ix_surgery_or_time` | surgery (or_id, start_time, end_time) | overlap check of the double-booking trigger; OR utilisation |
+| `ix_surgery_or_time` | surgery (or_id, start_time, end_time) | overlap check of the planned double-booking trigger; OR utilisation |
 | `ix_surgery_start` | surgery (start_time) | daily / monthly / annual statistics by date range |
 | `ix_lot_expiry` | lot (expiry_date) | expiring-stock view; expiry validation |
 | `ix_item_status` | implant_item (status) | stock lists by status |
 | `ix_patient_name` | patient (last_name, first_name) | patient search in the web UI |
 | `ix_fu_visit` | follow_up (visit_date) | follow-up reports by period |
 | `ix_audit_record` | audit_log (table_name, record_id) | change history of one record |''')}
-<p>These are the baseline. In the performance phase the team loads about 50,000 synthetic surgeries, measures the key queries with <code>EXPLAIN ANALYZE</code> and timings, and documents each added or changed index with before/after results.</p>
+<p>These are the baseline. In the performance phase the team will load about 50,000 synthetic surgeries, measure the key queries with <code>EXPLAIN ANALYZE</code> and timings, and document each added or changed index with before/after results.</p>
 
 <h3>2.5 Partitioning strategy</h3>
 <ul>
 <li><b><code>audit_log</code> is partitioned by year</b> (<code>PARTITION BY RANGE COLUMNS(changed_at)</code>, partitions p2024 to p2027 and pmax). It is the fastest-growing table, is almost always queried by time period, and old years can be archived or dropped with <code>ALTER TABLE ... DROP PARTITION</code> instead of slow <code>DELETE</code>s.</li>
-<li>MySQL requires the partitioning column in every unique key, so the primary key is <code>(audit_id, changed_at)</code>. Partitioned InnoDB tables cannot have foreign keys; this is acceptable because the audit log is written only by triggers and must keep entries even after the referenced row is deleted.</li>
+<li>MySQL requires the partitioning column in every unique key, so the primary key is <code>(audit_id, changed_at)</code>. Partitioned InnoDB tables cannot have foreign keys; this is acceptable because the audit log will be written only by the planned audit triggers and must keep entries even after the referenced row is deleted.</li>
 <li><b>Not partitioned:</b> <code>surgery</code> and <code>implant_item</code> take part in foreign keys, which partitioning would remove. With about 50,000 surgeries, indexes are sufficient.</li>
 </ul>
 
 <h3>2.6 Security design</h3>
 <ul>
-<li><b>Encryption of sensitive data:</b> the national ID is stored as <code>AES_ENCRYPT(nid, key, iv)</code> with <code>block_encryption_mode = 'aes-256-cbc'</code> and a random 16-byte IV per row. A keyed hash <code>SHA2(CONCAT(pepper, nid), 256)</code> provides uniqueness and exact search without decrypting all rows. The key and pepper are passed from the Flask environment per session and are never stored in the database.</li>
+<li><b>Encryption of sensitive data:</b> the national ID is stored as <code>AES_ENCRYPT(nid, key, iv)</code> with <code>block_encryption_mode = 'aes-256-cbc'</code> and a random 16-byte IV per row. A keyed hash <code>SHA2(CONCAT(pepper, nid), 256)</code> provides uniqueness and exact search without decrypting all rows. The key and pepper will be passed from the Flask environment per session and are never stored in the database.</li>
 <li><b>Passwords:</b> <code>app_user.password_hash = SHA2(CONCAT(salt, password), 256)</code> with an individual 32-character salt; both encryption and hashing use MySQL functions, as required by the brief. Known limitation: SHA-256 is a fast hash; outside this course a slow password hash such as bcrypt or Argon2 (computed in the application) would be preferred.</li>
 <li><b>Least privilege (planned MySQL roles):</b></li>
 </ul>
@@ -170,7 +170,7 @@ body = f"""
 | `surgeon` (normal clinical user) | SELECT on clinical tables and views; INSERT/UPDATE on surgery, surgery_team, follow_up, follow_up_item; EXECUTE on surgery procedures |
 | `stock_clerk` (normal stock user) | SELECT/INSERT/UPDATE on vendor, product, lot, implant_item (stock states); SELECT on stock views; no patient data |
 | `quality_officer` | SELECT on all views and on recall tables; INSERT/UPDATE on recall, recall_lot; SELECT on audit_log |''')}
-<p>All application queries use prepared statements (<code>mysql-connector-python</code>) to prevent SQL injection.</p>
+<p>All application queries will use prepared statements (<code>mysql-connector-python</code>) to prevent SQL injection.</p>
 
 <h2>3. Task Division &amp; Project Plan</h2>
 <h3>3.1 Responsibilities</h3>
@@ -201,13 +201,13 @@ body = f"""
 - **Functional index for "one lead surgeon".** A functional unique index on `IF(team_role='LEAD_SURGEON', surgery_id, NULL)` enforces the rule declaratively without adding a column; MySQL has no partial (filtered) unique indexes.
 - **`follow_up_item` instead of `follow_up.item_id`.** Keeps the schema in 3NF and allows one follow-up to concern several implants (section 1.6).
 - **RESTRICT instead of CASCADE on clinical data.** Deleting a patient, surgery, lot or vendor that is still referenced is blocked; medical records have legal retention duties.
-- **Triggers where CHECK is not possible.** MySQL CHECK constraints cannot reference other tables or use `CURDATE()`, and cannot be combined with cascading foreign keys on the same column. The following rules are therefore implemented as triggers (Activity 2): expired or recalled item cannot be implanted, no OR double booking, follow-up not before surgery, recalled lot belongs to the recalling vendor, date of birth not in the future, no self-supervision, an item's surgery cannot be changed once set, and audit log entries.''')}
+- **Triggers where CHECK is not possible.** MySQL CHECK constraints cannot reference other tables or use `CURDATE()`, and cannot be combined with cascading foreign keys on the same column. The following rules will therefore be implemented as triggers in Activity 2: expired or recalled item cannot be implanted, no OR double booking, follow-up not before surgery, recalled lot belongs to the recalling vendor, date of birth not in the future, no self-supervision, an item's surgery cannot be changed once set, and audit log entries.''')}
 
 <h3>4.2 Sample data loading approach</h3>
 {md('''Two data sets serve different purposes:
 
 1. **Demo data set (`db/02_sample_data.sql`, available now).** Generated by `db/tools/gen_sample_data.py` with a fixed random seed, so it is reproducible. All names are fictional. Contents: 6 departments, 37 staff with supervisor hierarchy, 7 operating rooms, 70 patients, 5 vendors, 13 products, 65 lots, 258 surgeries (January 2025 to January 2027, including 7 cancelled and 6 scheduled), 1,290 team assignments, 619 implant items, 579 follow-ups, 3 recalls. It contains complete demo stories: a class I pacemaker recall with 14 affected patients and recall check-ups, a class II hip cup recall with a revision surgery and quarantined stock, a closed class III recall, and stock that expires within 90 days. The generator respects every business rule (FEFO stock usage, no expired or recalled implants, no double booking of rooms or staff); `check_rules.sql` confirms this on the loaded data (section 4.3). The data therefore should also pass the validation triggers of Activity 2; this will be re-tested once those triggers exist.
-2. **Performance data set (A4).** A Python/Faker generator creates about 50,000 surgeries with matching team, item and follow-up rows, written as multi-row `INSERT` batches inside transactions (or CSV + `LOAD DATA INFILE`) to keep loading fast.
+2. **Performance data set (A4).** A planned Python/Faker generator will create about 50,000 surgeries with matching team, item and follow-up rows, written as multi-row `INSERT` batches inside transactions (or CSV + `LOAD DATA INFILE`) to keep loading fast.
 
 Load order (reproducible from scratch):
 
@@ -217,7 +217,7 @@ mysql -u root -p < db/02_sample_data.sql   # demo data
 mysql -u root -p < db/03_views.sql         # views
 ```
 
-The national IDs are encrypted during loading with a demo key that is set at the top of the script; the application replaces it with a secret from its environment.''')}
+The national IDs are encrypted during loading with a demo key that is set at the top of the script; the application will replace it with a secret from its environment.''')}
 
 <h3>4.3 Verification of the design</h3>
 {md('''The schema and data were executed on MySQL 8.0.46 and checked with two scripts in `db/tools/`:

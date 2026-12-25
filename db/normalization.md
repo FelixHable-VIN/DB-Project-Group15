@@ -44,7 +44,7 @@ Problems: repeating groups (team, implants, follow-ups), multi-valued cells (sur
 | vendor | vendor_id; name | vendor_id → country, contact_email, phone | yes |
 | product | product_id; (vendor_id, catalog_no); gtin (when not NULL) | product_id → vendor_id, catalog_no, gtin, name, category, risk_class | yes |
 | lot | lot_id; (product_id, lot_number) | lot_id → product_id, lot_number, manufacture_date, expiry_date, received_date | yes |
-| surgery | surgery_id | surgery_id → patient_id, or_id, department_id, procedure, urgency, status, start/end time, notes | yes |
+| surgery | surgery_id | surgery_id → patient_id, or_id, department_id, procedure, urgency, status, start/end time, notes, created_at | yes |
 | surgery_team | (surgery_id, staff_id) | (surgery_id, staff_id) → team_role | yes (BCNF) |
 | implant_item | item_id; (lot_id, serial_number) | item_id → lot_id, serial_number, status, surgery_id, implant_site | yes |
 | complication_type | complication_type_id; code; name | id → code, name, is_device_related | yes |

@@ -52,7 +52,7 @@ CREATE TABLE staff (
   CONSTRAINT fk_staff_supervisor FOREIGN KEY (supervisor_id)
     REFERENCES staff (staff_id) ON UPDATE CASCADE ON DELETE SET NULL,
   CONSTRAINT ck_staff_email CHECK (email LIKE '%_@_%._%')
-  -- supervisor_id <> staff_id is enforced by trigger (MySQL forbids CHECK
+  -- supervisor_id <> staff_id is to be enforced by a planned trigger (MySQL forbids CHECK
   -- on a column used in an FK with ON DELETE SET NULL).
 ) ENGINE=InnoDB;
 
@@ -170,7 +170,7 @@ CREATE TABLE surgery (
     REFERENCES department (department_id) ON UPDATE CASCADE ON DELETE RESTRICT,
   CONSTRAINT ck_surgery_time CHECK (end_time > start_time),
   CONSTRAINT ck_surgery_duration CHECK (end_time <= start_time + INTERVAL 24 HOUR)
-  -- OR double booking (overlapping intervals) is blocked by trigger.
+  -- OR double booking (overlapping intervals) is to be blocked by a planned trigger.
 ) ENGINE=InnoDB;
 
 CREATE TABLE surgery_team (
@@ -194,7 +194,7 @@ CREATE TABLE surgery_team (
 -- ---------------------------------------------------------------------
 -- surgery_id IS NULL while in stock; set when implanted.
 -- Expiry and recall state are NOT stored here (derived from lot / recall_lot)
--- to stay in 3NF; triggers check them at implantation time.
+-- to stay in 3NF; planned triggers will check them at implantation time.
 CREATE TABLE implant_item (
   item_id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
   lot_id          INT UNSIGNED NOT NULL,
@@ -252,7 +252,7 @@ CREATE TABLE follow_up (
        (complication_type_id IS NULL     AND severity =  'NONE')
     OR (complication_type_id IS NOT NULL AND severity <> 'NONE')),
   CONSTRAINT ck_fu_revision CHECK (revision_required = FALSE OR complication_type_id IS NOT NULL)
-  -- visit_date >= surgery date is checked by trigger (cross-table).
+  -- visit_date >= surgery date is to be checked by a planned trigger (cross-table).
 ) ENGINE=InnoDB;
 
 -- Implants a follow-up refers to (e.g. the loosened cup, the pacemaker checked
@@ -342,7 +342,7 @@ CREATE TABLE recall_lot (
     REFERENCES recall (recall_id) ON UPDATE CASCADE ON DELETE CASCADE,
   CONSTRAINT fk_rl_lot FOREIGN KEY (lot_id)
     REFERENCES lot (lot_id) ON UPDATE CASCADE ON DELETE RESTRICT
-  -- "lot belongs to a product of the recalling vendor" is checked by trigger.
+  -- "lot belongs to a product of the recalling vendor" is to be checked by a planned trigger.
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -368,7 +368,7 @@ CREATE TABLE app_user (
   CONSTRAINT ck_app_user_name CHECK (username REGEXP '^[a-z0-9._]{3,50}$')
 ) ENGINE=InnoDB;
 
--- Written only by triggers. Partitioned by year -> no foreign keys allowed,
+-- To be written only by (planned) audit triggers. Partitioned by year -> no foreign keys allowed,
 -- and the partitioning column must be part of the primary key.
 CREATE TABLE audit_log (
   audit_id        BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

@@ -50,7 +50,8 @@ LEFT JOIN (SELECT surgery_id, visit_date, severity,
                   ROW_NUMBER() OVER (PARTITION BY surgery_id ORDER BY visit_date DESC, follow_up_id DESC) AS rn
            FROM follow_up) lf ON lf.surgery_id = s.surgery_id AND lf.rn = 1;
 
--- 3. Stock that expires within the next 90 days (still usable today).
+-- 3. Stock that expires within the next 90 days (still usable today:
+--    not expired and not from a recalled lot).
 CREATE OR REPLACE VIEW v_stock_expiring_90d AS
 SELECT v.name AS vendor_name, p.name AS product_name, l.lot_id, l.lot_number, l.expiry_date,
        DATEDIFF(l.expiry_date, CURDATE()) AS days_left, COUNT(*) AS items_in_stock
@@ -61,6 +62,7 @@ JOIN vendor v  ON v.vendor_id = p.vendor_id
 WHERE i.status = 'IN_STOCK'
   AND l.expiry_date >  CURDATE()
   AND l.expiry_date <= CURDATE() + INTERVAL 90 DAY
+  AND NOT EXISTS (SELECT 1 FROM recall_lot rl WHERE rl.lot_id = l.lot_id)
 GROUP BY v.name, p.name, l.lot_id, l.lot_number, l.expiry_date;
 
 -- 4. Device-related complication rate per product and vendor.
