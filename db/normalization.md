@@ -42,7 +42,7 @@ Problems: repeating groups (team, implants, follow-ups), multi-valued cells (sur
 | operating_room | or_id; room_code | or_id → department_id, floor_no, is_hybrid, is_active | yes |
 | patient | patient_id; mrn; national_id_hash | patient_id → all other attributes | yes |
 | vendor | vendor_id; name | vendor_id → country, contact_email, phone | yes |
-| product | product_id; (vendor_id, catalog_no); gtin | product_id → vendor_id, catalog_no, gtin, name, category, risk_class | yes |
+| product | product_id; (vendor_id, catalog_no); gtin (when not NULL) | product_id → vendor_id, catalog_no, gtin, name, category, risk_class | yes |
 | lot | lot_id; (product_id, lot_number) | lot_id → product_id, lot_number, manufacture_date, expiry_date, received_date | yes |
 | surgery | surgery_id | surgery_id → patient_id, or_id, department_id, procedure, urgency, status, start/end time, notes | yes |
 | surgery_team | (surgery_id, staff_id) | (surgery_id, staff_id) → team_role | yes (BCNF) |

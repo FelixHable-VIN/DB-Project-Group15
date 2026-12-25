@@ -51,7 +51,7 @@ This system records every implant at lot and serial-number level, from the vendo
 | AppUser | Web application login, optionally linked to a staff member, with a role |
 | AuditLog | Automatic log of inserts, updates and deletes |
 
-**Key relationships:** Department 1:N Staff · Staff 1:N Staff (supervisor, recursive) · Patient 1:N Surgery · OperatingRoom 1:N Surgery · Surgery M:N Staff (via SurgeryTeam, with role) · Vendor 1:N Product · Product 1:N Lot · Lot 1:N ImplantItem · Surgery 1:N ImplantItem (an item is unassigned while in stock) · Surgery 1:N FollowUp · FollowUp M:N ImplantItem (via FollowUpItem) · ComplicationType 1:N FollowUp · Recall M:N Lot (via RecallLot) · Staff 1:0..1 AppUser
+**Key relationships:** Department 1:N Staff · Staff 1:N Staff (supervisor, recursive) · Patient 1:N Surgery · OperatingRoom 1:N Surgery · Surgery M:N Staff (via SurgeryTeam, with role) · Vendor 1:N Product · Product 1:N Lot · Lot 1:N ImplantItem · Surgery 1:N ImplantItem (an item is unassigned while in stock) · Surgery 1:N FollowUp · FollowUp M:N ImplantItem (via FollowUpItem) · ComplicationType 1:N FollowUp · Recall M:N Lot (via RecallLot) · Staff 0..1:0..1 AppUser (an admin or stock account may have no staff record)
 
 ### Planned Database Objects
 
@@ -86,7 +86,7 @@ mysql -u root -p < db/02_sample_data.sql   # demo data (fictional names, demo pa
 mysql -u root -p < db/03_views.sql         # views
 ```
 
-Details, checks and regeneration scripts: [db/README.md](db/README.md). Design document: [docs/v2_Design_Document_Group15.pdf](docs/v2_Design_Document_Group15.pdf) (latest version; older versions keep their `vN_` prefix).
+Details, checks and regeneration scripts: [db/README.md](db/README.md). Design document: [docs/v3_Design_Document_Group15.pdf](docs/v3_Design_Document_Group15.pdf) (latest version; older versions keep their `vN_` prefix).
 
 | Folder | Content |
 |---|---|

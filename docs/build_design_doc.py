@@ -5,7 +5,7 @@ Needs: weasyprint, markdown, matplotlib (pip install weasyprint markdown matplot
 """
 import sys, os, re, html, subprocess, markdown
 db, out = sys.argv[1], sys.argv[2]
-VERSION = sys.argv[3] if len(sys.argv) > 3 else "v2"     # bump for every version sent out
+VERSION = sys.argv[3] if len(sys.argv) > 3 else "v3"     # bump for every version sent out
 PDF_NAME = f"{VERSION}_Design_Document_Group15.pdf"
 here = os.path.dirname(os.path.abspath(__file__))
 os.makedirs(out, exist_ok=True)
@@ -35,7 +35,7 @@ body = f"""
     <tr><td>Dang Dang Minh</td><td>Backend &amp; Security Developer</td><td>minhdang345</td></tr>
     <tr><td>Cornu Thenard Hippolyte Bernard Marie</td><td>Frontend, Analytics &amp; QA Developer</td><td>hippolytect</td></tr>
   </table>
-  <p class="meta">Repository: <a href="{REPO}">{REPO}</a><br>Document version: <b>{VERSION}</b> · 23 December 2026 · DBMS: MySQL 8.0</p>
+  <p class="meta">Repository: <a href="{REPO}">{REPO}</a><br>Document version: <b>{VERSION}</b> · 25 December 2026 · DBMS: MySQL 8.0</p>
 </section>
 
 <nav class="toc">
@@ -85,7 +85,7 @@ body = f"""
 | operating_room | Operating room / cath lab | 1:N surgery |
 | patient | Patient master data, national ID encrypted | 1:N surgery |
 | surgery | One procedure for one patient in one room, with time slot | M:N staff via surgery_team; 1:N implant_item; 1:N follow_up |
-| surgery_team | Associative: staff on a surgery with team role | exactly one LEAD_SURGEON per surgery |
+| surgery_team | Associative: staff on a surgery with team role | at most one LEAD_SURGEON per surgery (unique index); at least one is required by `register_surgery` |
 | vendor | Manufacturer / supplier | 1:N product, 1:N recall |
 | product | Implant type (catalogue number, GTIN, risk class) | 1:N lot |
 | lot | Production lot with manufacture, expiry and receipt date | 1:N implant_item; M:N recall via recall_lot |
@@ -95,7 +95,7 @@ body = f"""
 | complication_type | Lookup of complication types | 1:N follow_up |
 | recall | Field safety notice of a vendor | M:N lot via recall_lot |
 | recall_lot | Associative: lots affected by a recall | |
-| app_user | Web login with application role | 0..1:1 staff |
+| app_user | Web login with application role | 0..1 : 0..1 staff (admin and stock accounts may have no staff record) |
 | audit_log | Change log written by triggers | none (partitioned table) |''')}
 
 <h3>1.5 Entity-Relationship Diagram</h3>
@@ -130,7 +130,7 @@ body = f"""
 <p>Definitions in Appendix B (<code>db/03_views.sql</code>). Views compute derived information that is deliberately not stored (expiry and recall state), and they never expose the encrypted national ID.</p>
 {md('''| View | Purpose | Used by |
 |---|---|---|
-| `v_implant_item_state` | every item with lot, product, vendor, `is_expired`, `in_open_recall` and a derived `usability` (USABLE / BLOCKED_RECALL / BLOCKED_EXPIRED / current status) | stock pages, implant selection in surgery registration |
+| `v_implant_item_state` | every item with lot, product, vendor, `is_expired`, `is_recalled`, `in_open_recall` and a derived `usability` (USABLE / BLOCKED_RECALL / BLOCKED_EXPIRED / current status) | stock pages, implant selection in surgery registration |
 | `v_recall_impact` | per recall: affected implanted items, patient, lead surgeon, department, latest follow-up (window function `ROW_NUMBER`) | recall page, `recall_impact(recall_id)` procedure |
 | `v_stock_expiring_90d` | lots with items in stock that expire within 90 days | stock dashboard |
 | `v_complication_rate_product` | implanted items and device-related complication rate per product and vendor | quality analytics, charts |
@@ -194,7 +194,7 @@ body = f"""
 
 <h2>4. Supporting Documentation</h2>
 <h3>4.1 Rationale for design decisions</h3>
-{md('''- **Lot and serial-number level.** Recalls are issued per lot, and implants are tracked per serial number (UDI = product GTIN + lot + serial). Modelling `product → lot → implant_item` mirrors this exactly, and the UDI does not need to be stored because it is derivable.
+{md('''- **Lot and serial-number level.** Recalls are issued per lot, and implants are tracked per serial number. The UDI consists of the device identifier (product GTIN) and production identifiers (lot, serial number, expiry/manufacture date). Modelling `product → lot → implant_item` mirrors this exactly, and the UDI does not need to be stored because every part of it is derivable.
 - **Implant item linked to surgery, not to patient.** The surgery carries the patient, the team and the time. Linking the item to the surgery answers "who implanted it, when and where" without redundancy.
 - **No stored derived state.** Expiry and recall state are computed in views from `lot` and `recall_lot`. A stored flag would become wrong as soon as time passes or a recall is entered.
 - **Surrogate keys plus unique natural keys.** Integer surrogate keys keep foreign keys small and stable (a lot number can be corrected without cascading), while unique constraints still prevent duplicates.

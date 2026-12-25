@@ -14,9 +14,11 @@ SELECT i.item_id, i.serial_number, i.status, i.surgery_id, i.implant_site,
        (l.expiry_date <= CURDATE()) AS is_expired,
        EXISTS (SELECT 1 FROM recall_lot rl JOIN recall r ON r.recall_id = rl.recall_id
                WHERE rl.lot_id = l.lot_id AND r.status = 'OPEN') AS in_open_recall,
+       EXISTS (SELECT 1 FROM recall_lot rl WHERE rl.lot_id = l.lot_id) AS is_recalled,
+       -- any recall (open or closed) blocks further use of the lot, same rule
+       -- as the implant validation trigger
        CASE WHEN i.status <> 'IN_STOCK' THEN i.status
-            WHEN EXISTS (SELECT 1 FROM recall_lot rl JOIN recall r ON r.recall_id = rl.recall_id
-                         WHERE rl.lot_id = l.lot_id AND r.status = 'OPEN') THEN 'BLOCKED_RECALL'
+            WHEN EXISTS (SELECT 1 FROM recall_lot rl WHERE rl.lot_id = l.lot_id) THEN 'BLOCKED_RECALL'
             WHEN l.expiry_date <= CURDATE() THEN 'BLOCKED_EXPIRED'
             ELSE 'USABLE' END AS usability
 FROM implant_item i
