@@ -6,4 +6,7 @@
 {% if session.app_role != 'stock_clerk' %}
 <p><a href="{{ url_for('recalls') }}">Recall impact</a></p>
 {% endif %}
+{% if session.app_role == 'admin' %}
+<p><a href="{{ url_for('patients') }}">Patients</a></p>
+{% endif %}
 <a href="{{ url_for('logout') }}">Log out</a>
