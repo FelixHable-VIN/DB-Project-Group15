@@ -1,0 +1,14 @@
+<!doctype html>
+<title>{{ title }}</title>
+<h1>{{ title }}</h1>
+<p><a href="{{ url_for('home') }}">Back</a></p>
+{% if rows %}
+<table border="1" cellpadding="4">
+  <tr>{% for name in rows[0] %}<th>{{ name }}</th>{% endfor %}</tr>
+  {% for row in rows %}
+  <tr>{% for value in row.values() %}<td>{{ value }}</td>{% endfor %}</tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>No records.</p>
+{% endif %}
