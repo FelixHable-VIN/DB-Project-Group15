@@ -46,4 +46,4 @@ Demo logins include `admin`, `stock.clerk` and `quality.officer` (password `Demo
 - No limit on login attempts, and no HTTPS
 - SHA-256 is weaker for passwords than bcrypt or Argon2
 - The sample data uses a demo encryption key that is visible in the repository
-- Surgery registration and audit logging are not connected yet
+- Surgery registration and the audit log are not in this app; they are in the web interface in `web/`
