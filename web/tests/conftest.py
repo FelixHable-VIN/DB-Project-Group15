@@ -21,7 +21,9 @@ PASSWORD = os.environ.get("TEST_DB_PASSWORD", "")
 HOST = os.environ.get("DB_HOST", "127.0.0.1")
 PORT = os.environ.get("DB_PORT", "3306")
 SCRIPTS = ("01_schema.sql", "02_sample_data.sql", "03_views.sql",
-           "04_security.sql", "04b_web_grants.sql")
+           "04_security.sql", "04b_web_grants.sql", "06_validation_triggers.sql",
+           "07_audit_triggers.sql", "08_stored_procedures.sql", "09_additional_views.sql",
+           "11_application_indexes.sql", "12_web_procedure_grants.sql")
 ROLES = ("admin", "surgeon", "stock_clerk", "quality_officer")
 USERS = ("auth", "admin", "surgeon", "stock", "quality")
 

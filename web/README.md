@@ -6,7 +6,7 @@ It uses the login, the MySQL accounts and the encryption settings of `app/`. The
 
 ## Start
 
-1. Run the scripts in `db/` as root, in this order: `01_schema.sql`, `02_sample_data.sql`, `03_views.sql`, `04_security.sql`, `04b_web_grants.sql`.
+1. Run the scripts in `db/` as root, in this order: `01_schema.sql`, `02_sample_data.sql`, `03_views.sql`, `04_security.sql`, `04b_web_grants.sql`, `06_validation_triggers.sql`, `07_audit_triggers.sql`, `08_stored_procedures.sql`, `09_additional_views.sql`, `11_application_indexes.sql`, `12_web_procedure_grants.sql`. (`10_performance_indexes.sql` is only for the performance database.) After running `08` again, run `12` again too.
 2. Create `app/.env` as described in [app/README.md](../app/README.md).
 3. From the repository root:
 
@@ -34,9 +34,9 @@ Optional variables: `DB_HOST`, `DB_PORT` and `DB_NAME` (default `localhost`, `33
 
 ## Where the other parts connect
 
-- **Stored procedures:** `register_surgery`, `update_surgery` and `recall_impact` are functions in `services.py`. Their bodies can be replaced by `CALL`. Pages show the message of a `SIGNAL SQLSTATE '45000'` to the user.
+- **Stored procedures:** surgeries are saved with `CALL register_surgery` and `CALL update_surgery`, and the recall page reads `CALL recall_impact`. `services.py` checks the input first, so that the message can name the room, person or implant. Pages show the message of a `SIGNAL SQLSTATE '45000'` to the user.
 - **Triggers:** `services.py` and `entities.py` already check most of the rules listed in `db/normalization.md`, so that users get a clear message. Triggers can enforce the same rules in addition. `@app_user_id` is set on every connection of a signed-in user for the audit triggers.
-- **MySQL privileges:** every role uses its own MySQL account. `PERMISSIONS` in `security.py` decides which pages a role sees, and the grants in `04_security.sql` and `04b_web_grants.sql` enforce it in the database.
+- **MySQL privileges:** every role uses its own MySQL account. `PERMISSIONS` in `security.py` decides which pages a role sees, and the grants in `04_security.sql`, `04b_web_grants.sql` and `12_web_procedure_grants.sql` enforce it in the database.
 
 ## Tests
 

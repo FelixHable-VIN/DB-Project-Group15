@@ -85,6 +85,22 @@ def execute(sql, params=()):
     return cur.lastrowid, cur.rowcount
 
 
+def call_query(procedure, argument):
+    """CALL a procedure that has one argument and returns rows.
+
+    The driver cannot read rows from a prepared CALL, so only the argument goes
+    through a prepared statement, into a session variable.
+    """
+    execute("SET @argument = ?", (argument,))
+    cur = connection().cursor(dictionary=True)
+    cur.execute(f"CALL {procedure}(@argument)")
+    rows = cur.fetchall()
+    while cur.nextset():      # the status that MySQL sends after the rows
+        pass
+    cur.close()
+    return rows
+
+
 @contextmanager
 def transaction():
     conn = connection()

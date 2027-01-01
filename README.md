@@ -90,7 +90,7 @@ Details, checks and regeneration scripts: [db/README.md](db/README.md). Design d
 
 ## 🌐 Web Application
 
-Also run `db/04_security.sql` and `db/04b_web_grants.sql`, and create `app/.env` as described in [app/README.md](app/README.md). Then:
+Also run `04_security.sql`, `04b_web_grants.sql`, `06` to `09`, `11` and `12` from `db/`, in this order, and create `app/.env` as described in [app/README.md](app/README.md). Then:
 
 ```bash
 python -m pip install -r requirements.txt
