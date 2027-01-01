@@ -45,3 +45,19 @@ from the main join time and dependent subquery timings.
 Results are workload-specific and obtained on a synthetic
 dataset. Additional indexes increase storage requirements
 and maintenance costs during write operations.
+
+## Partitioning Verification
+
+The audit_log table uses yearly RANGE COLUMNS partitioning
+based on changed_at.
+
+EXPLAIN FORMAT=TRADITIONAL confirmed that:
+
+- An unrestricted query accesses all five partitions.
+- A query restricted to 2027 accesses only p2027.
+- Four irrelevant partitions are eliminated through
+  partition pruning.
+
+Partition pruning was verified successfully. However,
+its standalone execution-time improvement was not measured
+because the current audit data is concentrated in p2027.
