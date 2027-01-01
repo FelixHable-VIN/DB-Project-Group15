@@ -9,6 +9,13 @@ Owner: Felix Hable · Database Architect & Domain Lead · Group 15 · MySQL 8.0 
 | `01_schema.sql` | Drops and creates database `implant_tracking`: 17 tables, PK/FK, UNIQUE, CHECK, baseline indexes, partitioned `audit_log`, consistency trigger for `follow_up_item` |
 | `03_views.sql` | 6 views: item state, recall impact, stock expiring in 90 days, complication rate per product, OR utilisation, monthly department statistics (window functions) |
 | `02_sample_data.sql` | Realistic demo data (generated, deterministic, all names fictional) |
+| `04_security.sql`, `04b_web_grants.sql` | MySQL roles and accounts, and the extra privileges for the web interface |
+| `06_validation_triggers.sql`, `07_audit_triggers.sql` | 12 validation triggers and 6 audit triggers |
+| `08_stored_procedures.sql` | `register_surgery`, `update_surgery`, `recall_impact` |
+| `09_additional_views.sql` | 3 more views: surgery overview, recall summary, complications per vendor |
+| `10_performance_indexes.sql` | Four indexes for the performance database `implant_tracking_perf` only |
+| `11_application_indexes.sql` | The same four indexes for `implant_tracking` |
+| `12_web_procedure_grants.sql` | Lets the web accounts call the procedures; run again after `08` |
 | `erd/erd.png`, `erd/erd.svg` | ERD in crow's foot notation (generated from the live schema) |
 | `erd/erd.dot`, `erd/erd.mmd` | ERD sources: Graphviz and Mermaid (Mermaid renders directly on GitHub) |
 | `normalization.md` | Functional dependencies and decomposition to 3NF, list of rules that need triggers |
@@ -16,6 +23,8 @@ Owner: Felix Hable · Database Architect & Domain Lead · Group 15 · MySQL 8.0 
 | `tools/gen_erd.py`, `tools/erd_query.sql` | Regenerate the ERD after schema changes |
 | `tools/check_rules.sql` | Business-rule checks on the data (all must be 0) and demo queries |
 | `tools/negative_tests.sql` | 11 statements that the constraints and triggers must reject (for the report/demo) |
+| `tools/prepare_performance_db.py`, `tools/gen_performance_data.py` | Generate the SQL for the performance database with 50,000 surgeries |
+| `tools/benchmark_queries.sql`, `tools/performance_results.md` | Benchmark queries, and the timings before and after indexing |
 
 ## Rebuild from scratch
 
@@ -23,6 +32,14 @@ Owner: Felix Hable · Database Architect & Domain Lead · Group 15 · MySQL 8.0 
 mysql -u root -p < 01_schema.sql
 mysql -u root -p < 02_sample_data.sql
 mysql -u root -p < 03_views.sql
+mysql -u root -p < 04_security.sql          # change the ChangeMe passwords first
+mysql -u root -p < 04b_web_grants.sql
+mysql -u root -p < 06_validation_triggers.sql
+mysql -u root -p < 07_audit_triggers.sql
+mysql -u root -p < 08_stored_procedures.sql
+mysql -u root -p < 09_additional_views.sql
+mysql -u root -p < 11_application_indexes.sql
+mysql -u root -p < 12_web_procedure_grants.sql
 mysql -u root -p -t < tools/check_rules.sql
 mysql -u root -p --force implant_tracking < tools/negative_tests.sql   # every line must print an ERROR
 ```
@@ -52,13 +69,13 @@ App users: `admin`, one surgeon account per surgical department head, `stock.cle
 
 **Database Logic & Performance**
 
-- Triggers to write: see the table at the end of `normalization.md` (expired/recalled implant, OR double booking, follow-up date, recall vendor, audit log). The `follow_up_item` consistency trigger already exists in `01_schema.sql`.
-- Views in `03_views.sql` are the design-document versions; extend or tune them as needed.
+- The rules at the end of `normalization.md` are enforced by the triggers in `06_validation_triggers.sql` and `07_audit_triggers.sql`. The four consistency triggers for `follow_up_item` are in `01_schema.sql`.
+- Views in `03_views.sql` are the design-document versions; `09_additional_views.sql` adds three.
 - Audit triggers write `CURRENT_USER()` to `db_user` and the session variable `@app_user_id` to `app_user_id`.
 - `audit_log` is partitioned by year (`RANGE COLUMNS(changed_at)`); it therefore has no foreign keys and its PK is `(audit_id, changed_at)`.
-- `register_surgery` should insert `surgery` + `surgery_team` rows and set `implant_item.status='IMPLANTED', surgery_id=..., implant_site=...` in one transaction. The CHECK `ck_item_status_surgery` requires status and surgery_id to change in the same UPDATE.
-- `recall_impact(recall_id)`: `recall → recall_lot → implant_item (surgery_id NOT NULL) → surgery → patient`, lead surgeon via `surgery_team.team_role='LEAD_SURGEON'`, latest `follow_up`. The view `v_recall_impact` already returns exactly this; the procedure can filter it.
-- Baseline indexes exist on `lot.expiry_date`, `surgery(or_id, start_time, end_time)`, `surgery.start_time`, `implant_item.status`, `follow_up.visit_date`. Before/after tuning should start from the 50k bulk data set.
+- `register_surgery` inserts `surgery` + `surgery_team` rows and sets `implant_item.status='IMPLANTED', surgery_id=..., implant_site=...` in one transaction. The CHECK `ck_item_status_surgery` requires status and surgery_id to change in the same UPDATE.
+- `recall_impact(recall_id)`: `recall → recall_lot → implant_item (surgery_id NOT NULL) → surgery → patient`, lead surgeon via `surgery_team.team_role='LEAD_SURGEON'`, latest `follow_up`. The view `v_recall_impact` returns the same patients for all recalls.
+- Baseline indexes exist on `lot.expiry_date`, `surgery(or_id, start_time, end_time)`, `surgery.start_time`, `implant_item.status`, `follow_up.visit_date`. Four composite indexes were added after tuning on the 50k data set, see `tools/performance_results.md`.
 
 **Backend & Security**
 

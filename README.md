@@ -104,7 +104,7 @@ Open http://127.0.0.1:5000 and sign in as `admin` with `Demo@2026`. More account
 | `db/` | DDL, sample data, views, ERD (`db/erd/`), normalization notes, tools |
 | `app/` | Login, MySQL accounts per role, encryption, basic pages (Flask) |
 | `web/` | Web interface (Flask) and its end-to-end tests |
-| `docs/` | Design document (PDF) and its build scripts |
+| `docs/` | Design document, slides and report (PDF), and the build scripts of the design document |
 
 ## 👥 Team Members and Roles
 
@@ -124,8 +124,8 @@ Team members: Lai Duc Minh, Dang Dang Minh, Cornu Thenard Hippolyte Bernard Mari
 | Dec 15 | Team registration, topic selection, repository and README |
 | Dec 16–20 | Peer review of other teams' proposals; requirements refinement |
 | Dec 19–22 | ERD, normalization, DDL scripts, sample data generator |
-| Dec 25 | **Deadline:** design document (ERD, DDL, task division) |
-| Dec 21–26 | Procedures, triggers, views, indexing, security setup, Flask web application |
-| Dec 25–26 | Performance testing (before/after), end-to-end testing |
-| Dec 27 | **Deadline:** final submission (report PDF, code, slides PDF) |
-| Dec 28 | **Final presentation** and Q&A (10–15 min demo) |
+| Dec 28 | **Deadline:** design document (ERD, DDL, task division) |
+| Dec 21 – Jan 1 | Procedures, triggers, views, indexing, security setup, Flask web application |
+| Dec 26 – Jan 1 | Performance testing (before/after), end-to-end testing |
+| Jan 1 | **Deadline:** final submission (report PDF, code, slides PDF) |
+| Jan 11 | **Final presentation** and Q&A (10–15 min demo) |
