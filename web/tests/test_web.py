@@ -310,6 +310,10 @@ def test_recall_from_receipt_to_quarantine(clerk, quality, admin, sql):
     assert "at least one affected lot" in text(quality.post("/recalls/new", **{**form, "lot_id": ""}))
     assert "recall was saved" in text(quality.post("/recalls/new", **form))
     recall = sql.value("SELECT recall_id FROM recall WHERE reference_no = 'T-RECALL'")
+    assert "recall was saved" in text(quality.post(f"/recalls/{recall}/edit",
+                                                   **{**form, "title": "Test recall, edited"}))
+    assert sql.value("SELECT title FROM recall WHERE recall_id = ?", (recall,)) == "Test recall, edited"
+    assert sql.value("SELECT COUNT(*) FROM recall_lot WHERE recall_id = ?", (recall,)) == 1
     assert quality.post(f"/recalls/{recall}/quarantine").status_code == 403
     assert "moved to quarantine" in text(clerk.post(f"/recalls/{recall}/quarantine"))
     assert sql.value("SELECT COUNT(*) FROM implant_item WHERE lot_id = ? "

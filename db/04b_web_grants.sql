@@ -21,4 +21,6 @@ GRANT SELECT (surgery_id, department_id, status, start_time)
   ON implant_tracking.surgery TO 'quality_officer';
 GRANT SELECT (surgery_id, complication_type_id)
   ON implant_tracking.follow_up TO 'quality_officer';
+-- Saving a recall replaces its list of lots
+GRANT DELETE ON implant_tracking.recall_lot TO 'quality_officer';
 GRANT SELECT (user_id, username) ON implant_tracking.app_user TO 'quality_officer';
