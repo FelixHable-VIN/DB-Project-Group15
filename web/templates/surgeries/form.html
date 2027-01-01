@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% set heading = 'Edit surgery' if row else 'Register surgery' %}
+{% block title %}{{ heading }}{% endblock %}
+{% macro moment(v) %}{{ v.strftime('%Y-%m-%dT%H:%M') if v is not string and v else (v or '') }}{% endmacro %}
+{% macro member(t) %}
+<div class="repeat-row">
+  <select class="form-select" name="team_role" aria-label="Role">{% for r in roles %}<option value="{{ r }}" {{ 'selected' if r == t.team_role }}>{{ r|label }}</option>{% endfor %}</select>
+  <select class="form-select grow" name="team_staff" aria-label="Staff member"><option value="">Choose staff member…</option>{% for s in staff %}<option value="{{ s.id }}" {{ 'selected' if s.id|string == t.staff_id|string }}>{{ s.text }}</option>{% endfor %}</select>
+  <button type="button" class="btn btn-outline-secondary" data-remove aria-label="Remove from team"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+</div>
+{% endmacro %}
+{% macro implant(i) %}
+<div class="repeat-row">
+  <div class="grow">{{ m.lookup('usable-items', 'item_id', '', i.id, i.text, false, 'Serial number, lot or product') }}</div>
+  <input class="form-control site" name="item_site" maxlength="50" aria-label="Site" placeholder="Site, e.g. left hip" value="{{ i.site }}">
+  <button type="button" class="btn btn-outline-secondary" data-remove aria-label="Remove implant"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+</div>
+{% endmacro %}
+{% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('surgeries.index') }}">Surgeries</a></nav>
+<header class="page"><h1>{{ heading }}</h1></header>
+<form method="post">{{ m.csrf() }}
+<section class="panel form-grid">
+  <h2>Surgery</h2>
+  <div class="wide"><label for="patient">Patient</label>{{ m.lookup('patients', 'patient_id', 'patient', current.get('patient_id'), patient_text, placeholder='Name or MRN') }}</div>
+  <div><label for="procedure_name">Procedure</label><input class="form-control" id="procedure_name" name="procedure_name" maxlength="150" value="{{ current.get('procedure_name') or '' }}" required></div>
+  <div><label for="procedure_code">Procedure code <span class="optional">optional</span></label><input class="form-control" id="procedure_code" name="procedure_code" maxlength="10" value="{{ current.get('procedure_code') or '' }}"></div>
+  <div><label for="department_id">Department</label><select class="form-select" id="department_id" name="department_id" required><option value="">Choose…</option>{% for o in departments %}<option value="{{ o.id }}" {{ 'selected' if o.id|string == current.get('department_id')|string }}>{{ o.text }}</option>{% endfor %}</select></div>
+  <div><label for="or_id">Operating room</label><select class="form-select" id="or_id" name="or_id" required><option value="">Choose…</option>{% for o in rooms %}<option value="{{ o.id }}" {{ 'selected' if o.id|string == current.get('or_id')|string }}>{{ o.text }}</option>{% endfor %}</select></div>
+  <div><label for="start_time">Start</label><input class="form-control" type="datetime-local" id="start_time" name="start_time" value="{{ moment(current.get('start_time')) }}" required></div>
+  <div><label for="end_time">End</label><input class="form-control" type="datetime-local" id="end_time" name="end_time" value="{{ moment(current.get('end_time')) }}" required></div>
+  <div><label for="urgency">Urgency</label><select class="form-select" id="urgency" name="urgency">{% for x in urgencies %}<option value="{{ x }}" {{ 'selected' if x == current.get('urgency') }}>{{ x|label }}</option>{% endfor %}</select></div>
+  <div><label for="status">Status</label><select class="form-select" id="status" name="status">{% for x in statuses %}<option value="{{ x }}" {{ 'selected' if x == current.get('status') }}>{{ x|label }}</option>{% endfor %}</select></div>
+  <div class="wide"><label for="notes">Notes <span class="optional">optional</span></label><textarea class="form-control" id="notes" name="notes" rows="2">{{ current.get('notes') or '' }}</textarea></div>
+</section>
+<section class="panel" data-repeat><h2>Surgical team</h2><p class="sub">Exactly one lead surgeon</p>
+  <div class="rows">{% for t in team %}{{ member(t) }}{% endfor %}</div>
+  <template>{{ member({'team_role': 'ASSISTANT_SURGEON', 'staff_id': ''}) }}</template>
+  <button type="button" class="btn btn-sm btn-outline-primary" data-add><i class="bi bi-plus-lg" aria-hidden="true"></i> Add team member</button>
+</section>
+{% if not row %}
+<section class="panel" data-repeat id="implants"><h2>Implants</h2>
+  <p class="sub" data-when-blocked>Set the status to in progress or completed to record implants.</p>
+  <div data-when-allowed>
+    <p class="sub">The search shows only stock that is not expired and not recalled.</p>
+    <div class="rows">{% for i in implants %}{{ implant(i) }}{% endfor %}</div>
+    <template>{{ implant({'id': '', 'text': '', 'site': ''}) }}</template>
+    <button type="button" class="btn btn-sm btn-outline-primary" data-add><i class="bi bi-plus-lg" aria-hidden="true"></i> Add implant</button>
+  </div>
+</section>
+{% endif %}
+<div class="form-buttons"><button class="btn btn-primary">{{ 'Save' if row else 'Register surgery' }}</button><a class="btn btn-link" href="{{ url_for('surgeries.detail', surgery_id=row.surgery_id) if row else url_for('surgeries.index') }}">Cancel</a></div>
+</form>
+{% endblock %}

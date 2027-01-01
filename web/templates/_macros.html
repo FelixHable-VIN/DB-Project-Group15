@@ -1,0 +1,81 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro messages() %}
+{% for kind, text in get_flashed_messages(with_categories=true) %}
+<div class="alert alert-{{ {'error': 'danger', 'success': 'success'}.get(kind, 'info') }}" role="{{ 'alert' if kind == 'error' else 'status' }}">
+  <i class="bi bi-{{ {'error': 'exclamation-triangle', 'success': 'check-circle'}.get(kind, 'info-circle') }}" aria-hidden="true"></i> {{ text }}
+</div>
+{% endfor %}
+{% endmacro %}
+
+{% macro status(code) %}
+{%- if code is none %}–{% elif code in STATUS %}{% set s = STATUS[code] %}<span class="status {{ s[2] }}"><i class="bi bi-{{ s[1] }}" aria-hidden="true"></i>{{ s[0] }}</span>
+{%- else %}{{ code|label }}{% endif -%}
+{% endmacro %}
+
+{% macro cell(value, kind='text') %}
+{%- if kind == 'status' %}{{ status(value) }}
+{%- elif kind == 'bool' %}{{ 'Yes' if value else 'No' }}
+{%- elif kind == 'label' %}{{ value|label }}
+{%- elif kind == 'role' %}{{ ROLE_LABELS[value] }}
+{%- else %}{{ value|show }}{% endif -%}
+{% endmacro %}
+
+{% macro th(key, text, sort, direction, number=false) %}
+<th scope="col" class="{{ 'num' if number }}" aria-sort="{{ {'asc': 'ascending', 'desc': 'descending'}[direction] if key == sort else 'none' }}">
+  <a href="{{ url_with(sort=key, dir='desc' if key == sort and direction == 'asc' else 'asc', page=None) }}">{{ text }}{% if key == sort %} <i class="bi bi-arrow-{{ 'up' if direction == 'asc' else 'down' }}" aria-hidden="true"></i>{% endif %}</a>
+</th>
+{% endmacro %}
+
+{% macro pager(total, page, noun='records') %}
+{% set pages = [(total + PAGE_SIZE - 1) // PAGE_SIZE, 1]|max %}
+<div class="pager">
+  <span>{% if total %}{{ '{:,}'.format((page - 1) * PAGE_SIZE + 1) }}–{{ '{:,}'.format([page * PAGE_SIZE, total]|min) }} of {{ '{:,}'.format(total) }} {{ noun }}{% endif %}</span>
+  {% if pages > 1 %}
+  <nav aria-label="Pages" class="btn-group">
+    <a class="btn btn-sm btn-outline-secondary {{ 'disabled' if page <= 1 }}" href="{{ url_with(page=page - 1) }}">Previous</a>
+    <span class="btn btn-sm btn-outline-secondary disabled">Page {{ page }} of {{ pages }}</span>
+    <a class="btn btn-sm btn-outline-secondary {{ 'disabled' if page >= pages }}" href="{{ url_with(page=page + 1) }}">Next</a>
+  </nav>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro empty(text) %}<div class="empty"><i class="bi bi-inbox" aria-hidden="true"></i><p>{{ text }}</p></div>{% endmacro %}
+
+{% macro search_box(value, placeholder) %}
+<div class="grow"><label for="q">Search</label>
+<input class="form-control" type="search" id="q" name="q" value="{{ value }}" placeholder="{{ placeholder }}"></div>
+{% endmacro %}
+
+{% macro select(name, label, choices, selected, blank='All') %}
+<div><label for="{{ name }}">{{ label }}</label>
+<select class="form-select" id="{{ name }}" name="{{ name }}">
+  <option value="">{{ blank }}</option>
+  {% for value, text in choices %}<option value="{{ value }}" {{ 'selected' if value|string == selected|string }}>{{ text }}</option>{% endfor %}
+</select></div>
+{% endmacro %}
+
+{% macro day(name, label, value) %}
+<div><label for="{{ name }}">{{ label }}</label><input class="form-control" type="date" id="{{ name }}" name="{{ name }}" value="{{ value or '' }}"></div>
+{% endmacro %}
+
+{% macro filter_buttons(clear) %}
+<div class="buttons"><button class="btn btn-outline-primary">Apply</button><a class="btn btn-link" href="{{ clear }}">Clear</a></div>
+{% endmacro %}
+
+{# Type-ahead field: the visible text searches, the hidden input holds the id. #}
+{% macro lookup(source, name, id, value, text, required=true, placeholder='Type to search') %}
+<div class="lookup" data-source="{{ url_for('lookups.search', name=source) }}">
+  <input type="hidden" name="{{ name }}" value="{{ value or '' }}">
+  <input class="form-control" type="text" id="{{ id }}" value="{{ text or '' }}" placeholder="{{ placeholder }}" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" {{ 'required' if required }}>
+  <div class="lookup-list" role="listbox" hidden></div>
+</div>
+{% endmacro %}
+
+{% macro post(url, text, icon='', style='outline-secondary', confirm='', fields={}) %}
+<form method="post" action="{{ url }}" class="d-inline" {% if confirm %}data-confirm="{{ confirm }}"{% endif %}>{{ csrf() }}
+  {% for name, value in fields.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <button class="btn btn-sm btn-{{ style }}">{% if icon %}<i class="bi bi-{{ icon }}" aria-hidden="true"></i> {% endif %}{{ text }}</button>
+</form>
+{% endmacro %}

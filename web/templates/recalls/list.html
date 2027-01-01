@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Recalls{% endblock %}
+{% block content %}
+<header class="page"><h1>Recalls</h1>{% if can('recall.write') %}<a class="btn btn-primary" href="{{ url_for('recalls.edit') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Register recall</a>{% endif %}</header>
+<form class="filters" method="get">
+  {{ m.search_box(search, 'Reference, title, vendor or lot number') }}
+  {{ m.select('state', 'Status', [('OPEN', 'Open'), ('CLOSED', 'Closed')], state) }}
+  {{ m.select('class', 'Class', [('I', 'I (most serious)'), ('II', 'II'), ('III', 'III')], cls) }}
+  {{ m.filter_buttons(url_for('recalls.index')) }}
+</form>
+<section class="panel flush">{% if rows %}<div class="table-responsive"><table class="table table-hover"><thead><tr>{% for key, text in columns.items() %}{{ m.th(key, text, sort, direction, key in ('lots', 'implanted')) }}{% endfor %}</tr></thead><tbody>
+{% for r in rows %}<tr><td class="nowrap"><a href="{{ url_for('recalls.detail', recall_id=r.recall_id) }}">{{ r.reference_no }}</a></td><td>{{ r.title }}</td><td>{{ r.vendor }}</td><td>{{ r.recall_class }}</td><td class="nowrap">{{ r.issued_date }}</td><td class="num">{{ r.lots }}</td><td class="num">{{ r.implanted }}</td><td>{{ m.status(r.state) }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}{{ m.empty('No recalls match these filters.') }}{% endif %}</section>
+{% endblock %}

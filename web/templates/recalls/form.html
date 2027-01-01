@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% set heading = 'Edit recall ' ~ row.reference_no if row else 'Register recall' %}
+{% block title %}{{ heading }}{% endblock %}
+{% macro lot(l) %}<div class="repeat-row"><div class="grow">{{ m.lookup('lots', 'lot_id', '', l.id, l.text, false, 'Lot number or product') }}</div><button type="button" class="btn btn-outline-secondary" data-remove aria-label="Remove lot"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>{% endmacro %}
+{% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('recalls.index') }}">Recalls</a></nav>
+<header class="page"><h1>{{ heading }}</h1></header>
+<form method="post">{{ m.csrf() }}
+<section class="panel form-grid">
+  <div><label for="vendor_id">Vendor</label><select class="form-select" id="vendor_id" name="vendor_id" required><option value="">Choose…</option>{% for o in vendors %}<option value="{{ o.id }}" {{ 'selected' if o.id|string == current.get('vendor_id')|string }}>{{ o.text }}</option>{% endfor %}</select></div>
+  <div><label for="reference_no">Reference number</label><input class="form-control" id="reference_no" name="reference_no" maxlength="30" value="{{ current.get('reference_no') or '' }}" required></div>
+  <div class="wide"><label for="title">Title</label><input class="form-control" id="title" name="title" maxlength="200" value="{{ current.get('title') or '' }}" required></div>
+  <div class="wide"><label for="reason">Reason</label><textarea class="form-control" id="reason" name="reason" rows="3" required>{{ current.get('reason') or '' }}</textarea></div>
+  <div><label for="recall_class">Class</label><select class="form-select" id="recall_class" name="recall_class" required><option value="">Choose…</option>{% for c in classes %}<option {{ 'selected' if c == current.get('recall_class') }}>{{ c }}</option>{% endfor %}</select><small>I is the most serious</small></div>
+  <div><label for="issued_date">Issued on</label><input class="form-control" type="date" id="issued_date" name="issued_date" value="{{ current.get('issued_date') or '' }}" required></div>
+  <div><label for="closed_date">Closed on <span class="optional">optional</span></label><input class="form-control" type="date" id="closed_date" name="closed_date" value="{{ current.get('closed_date') or '' }}"><small>Leave empty while the recall is open</small></div>
+</section>
+<section class="panel" data-repeat data-vendor-lots><h2>Affected lots</h2><p class="sub">Choose the vendor first. The search then shows only its lots.</p>
+  <div class="rows">{% for l in lots or [{'id': '', 'text': ''}] %}{{ lot(l) }}{% endfor %}</div><template>{{ lot({'id': '', 'text': ''}) }}</template>
+  <button type="button" class="btn btn-sm btn-outline-primary" data-add><i class="bi bi-plus-lg" aria-hidden="true"></i> Add lot</button></section>
+<div class="form-buttons"><button class="btn btn-primary">Save</button><a class="btn btn-link" href="{{ url_for('recalls.detail', recall_id=row.recall_id) if row else url_for('recalls.index') }}">Cancel</a></div>
+</form>
+{% endblock %}

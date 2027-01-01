@@ -88,9 +88,22 @@ mysql -u root -p < db/03_views.sql         # views
 
 Details, checks and regeneration scripts: [db/README.md](db/README.md). Design document: [docs/v5_Design_Document_Group15.pdf](docs/v5_Design_Document_Group15.pdf).
 
+## 🌐 Web Application
+
+Also run `db/04_security.sql` and `db/04b_web_grants.sql`, and create `app/.env` as described in [app/README.md](app/README.md). Then:
+
+```bash
+python -m pip install -r requirements.txt
+flask --app web run
+```
+
+Open http://127.0.0.1:5000 and sign in as `admin` with `Demo@2026`. More accounts, structure and tests: [web/README.md](web/README.md).
+
 | Folder | Content |
 |---|---|
 | `db/` | DDL, sample data, views, ERD (`db/erd/`), normalization notes, tools |
+| `app/` | Login, MySQL accounts per role, encryption, basic pages (Flask) |
+| `web/` | Web interface (Flask) and its end-to-end tests |
 | `docs/` | Design document (PDF) and its build scripts |
 
 ## 👥 Team Members and Roles
