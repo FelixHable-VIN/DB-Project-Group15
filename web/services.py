@@ -1,10 +1,14 @@
 """Operations that touch several tables in one transaction.
 
-These functions are the single place where the web interface writes surgeries,
-implants, follow-ups and recalls. The rules checked here are the ones listed in
-db/normalization.md for triggers. When the stored procedures register_surgery,
-update_surgery and recall_impact exist, only the bodies below need to change.
+Surgeries are saved by the stored procedures register_surgery and
+update_surgery, and recall_impact reads the affected patients
+(db/08_stored_procedures.sql). The checks before a CALL give a message that
+names the room, person or implant, and cover rules the procedures do not have:
+no completed surgery in the future, no item of a recalled lot whatever the
+recall date, and no two bookings at the same moment.
 """
+import json
+
 from . import db
 from .db import RuleError
 
@@ -58,21 +62,21 @@ def _check_team(team):
     if len({staff_id for staff_id, _ in team}) != len(team):
         raise RuleError("A staff member can be in the team only once.")
     for staff_id, role in team:
-        person = db.one("SELECT staff_type, CONCAT(first_name, ' ', last_name) AS name "
+        person = db.one("SELECT staff_type, is_active, CONCAT(first_name, ' ', last_name) AS name "
                         "FROM staff WHERE staff_id = ?", (staff_id,))
         if person is None:
             raise RuleError("A selected staff member does not exist any more.")
+        if not person["is_active"]:
+            raise RuleError(f"{person['name']} is inactive and cannot be in the team.")
         if role == "LEAD_SURGEON" and person["staff_type"] != "SURGEON":
             raise RuleError(f"{person['name']} is not a surgeon and cannot lead a surgery.")
 
 
-def _save_team(surgery_id, team):
-    for staff_id, role in team:
-        db.execute("INSERT INTO surgery_team (surgery_id, staff_id, team_role) VALUES (?, ?, ?)",
-                   (surgery_id, staff_id, role))
+def _team_json(team):
+    return json.dumps([{"staff_id": staff_id, "team_role": role} for staff_id, role in team])
 
 
-def _implant(surgery_id, item_id, site):
+def _check_implant(item_id, start_time):
     item = db.one("SELECT item_id, lot_id, serial_number, status FROM implant_item "
                   "WHERE item_id = ? FOR UPDATE", (item_id,))
     if item is None:
@@ -82,40 +86,36 @@ def _implant(surgery_id, item_id, site):
         raise RuleError(f"Implant {serial} is not in stock any more.")
     if db.one("SELECT 1 AS x FROM recall_lot WHERE lot_id = ? LIMIT 1", (item["lot_id"],)):
         raise RuleError(f"Implant {serial} is from a recalled lot and cannot be used.")
-    dates = db.one("SELECT l.expiry_date, l.expiry_date <= DATE(s.start_time) AS expired, "
-                   "l.received_date > DATE(s.start_time) AS too_early, l.received_date "
-                   "FROM lot l JOIN surgery s ON s.surgery_id = ? WHERE l.lot_id = ?",
-                   (surgery_id, item["lot_id"]))
+    dates = db.one("SELECT l.expiry_date, l.expiry_date <= DATE(?) AS expired, "
+                   "l.received_date > DATE(?) AS too_early, l.received_date "
+                   "FROM lot l WHERE l.lot_id = ?", (start_time, start_time, item["lot_id"]))
     if dates["expired"]:
         raise RuleError(f"Implant {serial} expires on {dates['expiry_date']} and cannot be used.")
     if dates["too_early"]:
         raise RuleError(f"Implant {serial} only arrived on {dates['received_date']}, "
                         "after the surgery date.")
-    db.execute("UPDATE implant_item SET status = 'IMPLANTED', surgery_id = ?, implant_site = ? "
-               "WHERE item_id = ?", (surgery_id, site or None, item_id))
 
 
 def register_surgery(data, team, implants=()):
     """team: [(staff_id, role)], implants: [(item_id, site)]. Returns the new id."""
     if implants and data["status"] not in IMPLANTING:
         raise RuleError("Implants can only be recorded for a surgery in progress or completed.")
-    with db.friendly_errors(), db.transaction():
+    with db.friendly_errors():
         _check_team(team)
         _check_schedule(data, team)
-        surgery_id, _ = db.execute(
-            f"INSERT INTO surgery ({', '.join(SURGERY_FIELDS)}) "
-            f"VALUES ({', '.join('?' * len(SURGERY_FIELDS))})",
-            [data[f] for f in SURGERY_FIELDS])
-        _save_team(surgery_id, team)
-        for item_id, site in implants:
-            _implant(surgery_id, item_id, site)
-        return surgery_id
+        for item_id, _ in implants:
+            _check_implant(item_id, data["start_time"])
+        items = json.dumps([{"item_id": item_id, "implant_site": site or None}
+                            for item_id, site in implants])
+        # The procedure has its own transaction: everything is saved, or nothing.
+        db.execute(f"CALL register_surgery({', '.join('?' * len(SURGERY_FIELDS))}, ?, ?, @surgery_id)",
+                   [data[f] for f in SURGERY_FIELDS] + [_team_json(team), items])
+        return db.value("SELECT @surgery_id")
 
 
 def update_surgery(surgery_id, data, team):
-    with db.friendly_errors(), db.transaction():
-        if not db.one("SELECT surgery_id FROM surgery WHERE surgery_id = ? FOR UPDATE",
-                      (surgery_id,)):
+    with db.friendly_errors():
+        if not db.one("SELECT surgery_id FROM surgery WHERE surgery_id = ?", (surgery_id,)):
             raise RuleError("This surgery does not exist any more.")
         _check_team(team)
         _check_schedule(data, team, surgery_id)
@@ -132,19 +132,19 @@ def update_surgery(surgery_id, data, team):
         if db.one("SELECT 1 AS x FROM follow_up WHERE surgery_id = ? AND visit_date < DATE(?) "
                   "LIMIT 1", (surgery_id, data["start_time"])):
             raise RuleError("There is a follow-up before this date.")
-        db.execute(f"UPDATE surgery SET {', '.join(f + ' = ?' for f in SURGERY_FIELDS)} "
-                   "WHERE surgery_id = ?", [data[f] for f in SURGERY_FIELDS] + [surgery_id])
-        db.execute("DELETE FROM surgery_team WHERE surgery_id = ?", (surgery_id,))
-        _save_team(surgery_id, team)
+        db.execute(f"CALL update_surgery(?, {', '.join('?' * len(SURGERY_FIELDS))}, ?, ?)",
+                   [surgery_id] + [data[f] for f in SURGERY_FIELDS] + [_team_json(team), "[]"])
 
 
 def add_implant(surgery_id, item_id, site):
     with db.friendly_errors(), db.transaction():
-        status = db.value("SELECT status FROM surgery WHERE surgery_id = ? FOR UPDATE",
-                          (surgery_id,))
-        if status not in IMPLANTING:
+        surgery = db.one("SELECT status, start_time FROM surgery WHERE surgery_id = ? FOR UPDATE",
+                         (surgery_id,))
+        if surgery is None or surgery["status"] not in IMPLANTING:
             raise RuleError("Implants can only be recorded for a surgery in progress or completed.")
-        _implant(surgery_id, item_id, site)
+        _check_implant(item_id, surgery["start_time"])
+        db.execute("UPDATE implant_item SET status = 'IMPLANTED', surgery_id = ?, implant_site = ? "
+                   "WHERE item_id = ?", (surgery_id, site or None, item_id))
 
 
 def explant(surgery_id, item_id):
@@ -209,8 +209,8 @@ def save_recall(data, lot_ids, recall_id=None):
 
 def recall_impact(recall_id):
     """Every implanted item of the recalled lots with patient, surgeon and follow-up."""
-    return db.query("SELECT * FROM v_recall_impact WHERE recall_id = ? "
-                    "ORDER BY surgery_date DESC, item_id", (recall_id,))
+    rows = db.call_query("recall_impact", recall_id)
+    return sorted(rows, key=lambda row: row["surgery_date"], reverse=True)
 
 
 def quarantine_recalled(recall_id):

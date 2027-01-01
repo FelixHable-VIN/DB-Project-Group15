@@ -271,6 +271,38 @@ def test_completed_surgery_in_the_future(surgeon):
     assert "starts in the future" in text(surgeon.post("/surgeries/new", **surgery_form(start)))
 
 
+def test_surgeries_and_recalls_use_the_stored_procedures(surgeon, admin, quality, sql):
+    """Counts the calls in MySQL, for every role that is allowed to make them."""
+    def calls(name):
+        return sql.value("SELECT COALESCE(SUM(count_star), 0) FROM "
+                         "performance_schema.events_statements_summary_by_program WHERE "
+                         "object_type = 'PROCEDURE' AND object_schema = DATABASE() "
+                         "AND object_name = ?", (name,))
+    for browser, day in ((surgeon, 40), (admin, 41)):
+        start = datetime.combine(TODAY + timedelta(days=day), datetime.min.time())
+        new, changed = calls("register_surgery"), calls("update_surgery")
+        form = surgery_form(start, status="SCHEDULED")
+        assert "Test hip" in text(browser.post("/surgeries/new", **form))
+        surgery = sql.value("SELECT MAX(surgery_id) FROM surgery")
+        assert sql.value("SELECT start_time FROM surgery WHERE surgery_id = ?", (surgery,)) == start
+        assert "was saved" in text(browser.post(f"/surgeries/{surgery}/edit", **form))
+        assert (calls("register_surgery"), calls("update_surgery")) == (new + 1, changed + 1)
+    for browser in (surgeon, admin, quality):
+        before = calls("recall_impact")
+        assert browser.get("/recalls/3").status_code == 200
+        assert calls("recall_impact") == before + 1
+
+
+def test_inactive_staff_cannot_join_a_team(surgeon, sql):
+    before = count(sql)
+    sql.execute("UPDATE staff SET is_active = FALSE WHERE staff_id = 2")
+    start = datetime.combine(TODAY + timedelta(days=42), datetime.min.time())
+    page = surgeon.post("/surgeries/new", **surgery_form(
+        start, status="SCHEDULED", team_staff=["2"], team_role=["LEAD_SURGEON"]))
+    sql.execute("UPDATE staff SET is_active = TRUE WHERE staff_id = 2")
+    assert "is inactive" in text(page) and count(sql) == before
+
+
 def test_recalled_and_expired_items_are_refused(surgeon, sql):
     done = sql.value("SELECT surgery_id FROM surgery WHERE status = 'COMPLETED' "
                      "ORDER BY start_time DESC LIMIT 1")
