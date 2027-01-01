@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% set heading = 'Edit ' ~ row._title if row else 'Add ' ~ entity.singular %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+{% set back = url_for('crud.detail', slug=entity.slug, row_id=row[entity.pk]) if row else url_for('crud.index', slug=entity.slug) %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('crud.index', slug=entity.slug) }}">{{ entity.plural }}</a></nav>
+<header class="page"><h1>{{ heading }}</h1></header>
+<form method="post" class="panel form-grid">{{ m.csrf() }}
+  {% for f in entity.fields %}
+  {% set value = current.get(f.name) %}
+  {% set value = '' if value is none else value %}
+  {% set required = f.required or (not row and f.name in ('national_id', 'password')) %}
+  {% if f.type == 'bool' %}
+  <div class="form-check"><input class="form-check-input" type="checkbox" id="{{ f.name }}" name="{{ f.name }}" value="1" {{ 'checked' if value }}><label for="{{ f.name }}">{{ f.label }}</label>{% if f.help %}<small>{{ f.help }}</small>{% endif %}</div>
+  {% else %}
+  <div><label for="{{ f.name }}">{{ f.label }}{% if not required %} <span class="optional">optional</span>{% endif %}</label>
+    {% if f.type == 'enum' %}<select class="form-select" id="{{ f.name }}" name="{{ f.name }}" required><option value="">Choose…</option>{% for c in f.choices %}<option value="{{ c }}" {{ 'selected' if c == value }}>{{ ROLE_LABELS[c] if f.name == 'app_role' else c|label }}</option>{% endfor %}</select>
+    {% elif f.type == 'ref' %}<select class="form-select" id="{{ f.name }}" name="{{ f.name }}" {{ 'required' if required }}><option value="">{{ 'Choose…' if required else 'None' }}</option>{% for o in refs[f.name] %}<option value="{{ o.id }}" {{ 'selected' if o.id|string == value|string }}>{{ o.text }}</option>{% endfor %}</select>
+    {% elif f.type == 'lookup' %}{{ m.lookup(f.ref, f.name, f.name, value, lookups.get(f.name)) }}
+    {% elif f.type == 'password' %}<input class="form-control" type="password" id="{{ f.name }}" name="{{ f.name }}" minlength="8" autocomplete="new-password" {{ 'required' if required }}>
+    {% else %}<input class="form-control" type="{{ f.type }}" id="{{ f.name }}" name="{{ f.name }}" value="{{ value }}" {% if f.maxlen %}maxlength="{{ f.maxlen }}"{% endif %} {% if f.pattern %}pattern="{{ f.pattern }}" title="{{ f.help }}"{% endif %} {{ 'required' if required }}>{% endif %}
+    {% if f.help %}<small>{{ f.help }}</small>{% endif %}</div>
+  {% endif %}
+  {% endfor %}
+  <div class="form-buttons"><button class="btn btn-primary">Save</button><a class="btn btn-link" href="{{ back }}">Cancel</a></div>
+</form>
+{% endblock %}

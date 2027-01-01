@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% set heading = 'Edit follow-up' if row else 'Add follow-up' %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+{% set back = url_for('surgeries.detail', surgery_id=surgery.surgery_id) %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ back }}">{{ surgery.procedure_name }}</a></nav>
+<header class="page"><div><h1>{{ heading }}</h1><p>{{ surgery.patient }} ({{ surgery.mrn }}) · operated on {{ surgery.day }}</p></div></header>
+<form method="post" class="panel form-grid" id="follow-up">{{ m.csrf() }}
+  <div><label for="visit_date">Visit</label><input class="form-control" type="date" id="visit_date" name="visit_date" min="{{ surgery.day }}" value="{{ current.get('visit_date') or '' }}" required></div>
+  <div><label for="recorded_by">Recorded by</label><select class="form-select" id="recorded_by" name="recorded_by" required><option value="">Choose…</option>{% for o in staff %}<option value="{{ o.id }}" {{ 'selected' if o.id|string == current.get('recorded_by')|string }}>{{ o.text }}</option>{% endfor %}</select></div>
+  <div><label for="complication_type_id">Complication</label><select class="form-select" id="complication_type_id" name="complication_type_id"><option value="">None</option>{% for o in complications %}<option value="{{ o.id }}" {{ 'selected' if o.id|string == current.get('complication_type_id')|string }}>{{ o.text }}</option>{% endfor %}</select></div>
+  <div><label for="severity">Severity</label><select class="form-select" id="severity" name="severity"><option value="">Choose…</option>{% for s in severities %}<option value="{{ s }}" {{ 'selected' if s == current.get('severity') }}>{{ s|label }}</option>{% endfor %}</select></div>
+  <div class="form-check"><input class="form-check-input" type="checkbox" id="revision_required" name="revision_required" value="1" {{ 'checked' if current.get('revision_required') }}><label for="revision_required">Revision surgery required</label></div>
+  {% if implants %}<fieldset class="wide"><legend>Implants this visit is about <span class="optional">optional</span></legend>{% for i in implants %}<div class="form-check"><input class="form-check-input" type="checkbox" id="item{{ i.item_id }}" name="item_id" value="{{ i.item_id }}" {{ 'checked' if i.item_id in item_ids }}><label for="item{{ i.item_id }}">{{ i.product_name }} · {{ i.serial_number }}{% if i.implant_site %} · {{ i.implant_site }}{% endif %}</label></div>{% endfor %}<small>A device complication counts for a product only if its implant is ticked.</small></fieldset>{% endif %}
+  <div class="wide"><label for="notes">Notes <span class="optional">optional</span></label><textarea class="form-control" id="notes" name="notes" rows="3">{{ current.get('notes') or '' }}</textarea></div>
+  <div class="form-buttons"><button class="btn btn-primary">Save</button><a class="btn btn-link" href="{{ back }}">Cancel</a></div>
+</form>
+{% endblock %}

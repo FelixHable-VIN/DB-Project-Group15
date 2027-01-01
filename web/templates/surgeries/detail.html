@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ row.procedure_name }}{% endblock %}
+{% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('surgeries.index') }}">Surgeries</a></nav>
+<header class="page"><div><h1>{{ row.procedure_name }}</h1><p>{{ m.status(row.status) }} {{ m.status(row.urgency) }}</p></div><div class="actions">
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('surgeries.edit', surgery_id=row.surgery_id) }}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+  {% if can('surgery.delete') %}{{ m.post(url_for('surgeries.delete', surgery_id=row.surgery_id), 'Delete', 'trash', 'outline-danger', 'Delete this surgery? This cannot be undone.') }}{% endif %}
+</div></header>
+<div class="columns">
+<section class="panel"><h2>Surgery</h2><dl class="facts">
+  <div><dt>Patient</dt><dd><a href="{{ url_for('crud.detail', slug='patients', row_id=row.patient_id) }}">{{ row.patient }}</a><small>{{ row.mrn }} · born {{ row.date_of_birth }} · {{ row.sex }}</small></dd></div>
+  <div><dt>Time</dt><dd>{{ row.start_time|show }} to {{ row.end_time.strftime('%H:%M') if row.end_time.date() == row.start_time.date() else row.end_time|show }}</dd></div>
+  <div><dt>Operating room</dt><dd>{{ row.room_code }}</dd></div>
+  <div><dt>Department</dt><dd>{{ row.department }}</dd></div>
+  <div><dt>Procedure code</dt><dd>{{ row.procedure_code|show }}</dd></div>
+  {% if row.notes %}<div class="wide"><dt>Notes</dt><dd class="pre">{{ row.notes }}</dd></div>{% endif %}
+</dl></section>
+<section class="panel"><h2>Surgical team</h2><table class="table"><tbody>{% for t in team %}<tr><td>{{ t.team_role|label }}</td><td><a class="quiet" href="{{ url_for('crud.detail', slug='staff', row_id=t.staff_id) }}">{{ t.name }}</a></td></tr>{% endfor %}</tbody></table></section>
+</div>
+<section class="panel flush"><h2>Implants <span class="count">{{ implants|length }}</span></h2>
+  {% if implants %}<div class="table-responsive"><table class="table"><thead><tr><th scope="col">Product</th><th scope="col">Serial no.</th><th scope="col">Lot</th><th scope="col">Site</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
+  {% for i in implants %}<tr><td>{{ i.product_name }}<small>{{ i.vendor_name }}</small></td><td><a href="{{ url_for('crud.detail', slug='items', row_id=i.item_id) }}">{{ i.serial_number }}</a></td>
+    <td><a class="quiet" href="{{ url_for('crud.detail', slug='lots', row_id=i.lot_id) }}">{{ i.lot_number }}</a>{% if i.in_open_recall %} <span class="status bad"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Open recall</span>{% elif i.recalls %} <span class="status muted"><i class="bi bi-info-circle" aria-hidden="true"></i>Past recall</span>{% endif %}</td>
+    <td>{{ i.implant_site|show }}</td><td>{{ m.status(i.status) }}</td>
+    <td class="text-end">{% if i.status == 'IMPLANTED' %}{{ m.post(url_for('surgeries.explant', surgery_id=row.surgery_id, item_id=i.item_id), 'Mark as explanted', '', 'outline-secondary', 'Mark ' ~ i.serial_number ~ ' as explanted? This cannot be reversed.') }}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="none">No implant is recorded.</p>{% endif %}
+  {% if can_implant %}<form class="inline-add" method="post" action="{{ url_for('surgeries.add_implant', surgery_id=row.surgery_id) }}">{{ m.csrf() }}
+    <div class="grow"><label for="item">Add implant from stock</label>{{ m.lookup('usable-items', 'item_id', 'item', '', '', placeholder='Serial number, lot or product') }}</div>
+    <div><label for="item_site">Site</label><input class="form-control" id="item_site" name="item_site" maxlength="50" placeholder="e.g. left hip"></div>
+    <button class="btn btn-outline-primary">Add</button></form>
+  {% else %}<p class="none">Implants can be added once the surgery is in progress or completed.</p>{% endif %}
+</section>
+<section class="panel flush"><h2>Follow-ups <span class="count">{{ follow_ups|length }}</span>
+  {% if row.status == 'COMPLETED' %}<a class="btn btn-sm btn-outline-primary ms-auto" href="{{ url_for('followups.edit', surgery_id=row.surgery_id) }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add follow-up</a>{% endif %}</h2>
+  {% if follow_ups %}<div class="table-responsive"><table class="table"><thead><tr><th scope="col">Visit</th><th scope="col">Complication</th><th scope="col">Severity</th><th scope="col">Revision</th><th scope="col">Implants</th><th scope="col">Recorded by</th><th scope="col">Notes</th></tr></thead><tbody>
+  {% for f in follow_ups %}<tr><td class="nowrap"><a href="{{ url_for('followups.edit', follow_up_id=f.follow_up_id) }}">{{ f.visit_date }}</a></td><td>{{ f.complication or 'None' }}</td><td>{{ m.status(f.severity) }}</td><td>{{ 'Required' if f.revision_required else 'No' }}</td><td>{{ f.serials|show }}</td><td>{{ f.recorder }}</td><td>{{ f.notes|show }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="none">No follow-up is recorded.</p>{% endif %}
+</section>
+{% endblock %}

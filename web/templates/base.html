@@ -1,0 +1,75 @@
+{% import "_macros.html" as m %}
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · Implant Tracking</title>
+  <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+{% macro item(endpoint, icon, text, permission=None) -%}
+  {% if permission is none or can(permission) %}
+  {% set url = url_for(endpoint, **kwargs) %}
+  {% set active = request.path == url or (url != '/' and request.path.startswith(url + '/')) %}
+  <li><a href="{{ url }}" {% if active %}class="active" aria-current="page"{% endif %}><i class="bi bi-{{ icon }}" aria-hidden="true"></i>{{ text }}</a></li>
+  {% endif %}
+{%- endmacro %}
+<a class="visually-hidden-focusable skip" href="#main">Skip to content</a>
+<nav class="sidebar offcanvas-lg offcanvas-start" id="sidebar" aria-label="Main navigation">
+  <a class="brand" href="{{ url_for('dashboard.index') }}"><img src="{{ url_for('static', filename='icon.svg') }}" width="26" height="26" alt="">Implant Tracking</a>
+  <ul>
+    {{ item('dashboard.index', 'grid', 'Overview') }}
+    {{ item('surgeries.index', 'heart-pulse', 'Surgeries', 'surgery.read') }}
+    {{ item('followups.index', 'clipboard2-check', 'Follow-ups', 'followup.read') }}
+    {{ item('stock.index', 'box-seam', 'Stock', 'stock.read') }}
+    {{ item('recalls.index', 'exclamation-triangle', 'Recalls', 'recall.read') }}
+    {{ item('analytics.index', 'bar-chart', 'Analytics', 'analytics.read') }}
+  </ul>
+  {% if can('patient.read') or can('master.read') %}
+  <h2>Hospital</h2>
+  <ul>
+    {{ item('crud.index', 'person-vcard', 'Patients', 'patient.read', slug='patients') }}
+    {{ item('crud.index', 'people', 'Staff', 'master.read', slug='staff') }}
+    {{ item('crud.index', 'building', 'Departments', 'master.read', slug='departments') }}
+    {{ item('crud.index', 'door-open', 'Operating rooms', 'master.read', slug='rooms') }}
+    {{ item('crud.index', 'clipboard2-pulse', 'Complication types', 'master.read', slug='complications') }}
+  </ul>
+  {% endif %}
+  <h2>Implants</h2>
+  <ul>
+    {{ item('crud.index', 'truck', 'Vendors', 'catalog.read', slug='vendors') }}
+    {{ item('crud.index', 'bandaid', 'Products', 'catalog.read', slug='products') }}
+    {{ item('crud.index', 'boxes', 'Lots', 'catalog.read', slug='lots') }}
+    {{ item('crud.index', 'upc-scan', 'Implant items', 'stock.read', slug='items') }}
+  </ul>
+  {% if can('user.read') or can('audit.read') %}
+  <h2>Administration</h2>
+  <ul>
+    {{ item('crud.index', 'person-gear', 'User accounts', 'user.read', slug='users') }}
+    {{ item('audit.index', 'clock-history', 'Audit log', 'audit.read') }}
+  </ul>
+  {% endif %}
+  <div class="account">
+    <div><strong>{{ g.user.staff_name or g.user.username }}</strong><span>{{ ROLE_LABELS[g.user.app_role] }}</span></div>
+    <form method="post" action="{{ url_for('auth.logout') }}">{{ m.csrf() }}
+      <button class="btn btn-sm btn-link" title="Sign out"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span class="visually-hidden">Sign out</span></button>
+    </form>
+  </div>
+</nav>
+<div class="topbar d-lg-none">
+  <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar"><i class="bi bi-list" aria-hidden="true"></i> Menu</button>
+  <span>Implant Tracking</span>
+</div>
+<main id="main">
+  {{ m.messages() }}
+  {% block content %}{% endblock %}
+</main>
+<script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

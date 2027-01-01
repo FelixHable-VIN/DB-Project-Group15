@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ entity.plural }}{% endblock %}
+{% block content %}
+<header class="page"><h1>{{ entity.plural }}</h1><div class="actions">
+  <a class="btn btn-outline-secondary" href="{{ url_with(format='csv', page=None) }}"><i class="bi bi-download" aria-hidden="true"></i> CSV</a>
+  {% if can_write %}<a class="btn btn-primary" href="{{ url_for('crud.edit', slug=entity.slug) }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add {{ entity.singular }}</a>{% endif %}
+</div></header>
+<form class="filters" method="get">
+  {{ m.search_box(search, 'Name, number or code') }}
+  {% for f, choices, selected in filters %}
+  <div><label for="{{ f.name }}">{{ f.label }}</label><select class="form-select" id="{{ f.name }}" name="{{ f.name }}"><option value="">All</option>
+    {% for value, text in choices %}<option value="{{ value }}" {{ 'selected' if value == selected }}>{{ ROLE_LABELS[text] if f.name == 'app_role' else text|label }}</option>{% endfor %}</select></div>
+  {% endfor %}
+  {{ m.filter_buttons(url_for('crud.index', slug=entity.slug)) }}
+</form>
+{% if entity.note %}<p class="hint">{{ entity.note }}</p>{% endif %}
+<section class="panel flush">
+{% if rows %}
+<div class="table-responsive"><table class="table table-hover">
+  <thead><tr>{% for c in entity.columns %}{{ m.th(c.key, c.label, sort, direction, c.kind == 'number') }}{% endfor %}</tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    {% for c in entity.columns %}<td class="{{ 'num' if c.kind == 'number' }}">
+      {%- if loop.first %}<a href="{{ url_for('crud.detail', slug=entity.slug, row_id=r.id) }}">{{ m.cell(r[c.key], c.kind) }}</a>
+      {%- elif c.link and r[c.key + '_id'] %}<a class="quiet" href="{{ url_for('crud.detail', slug=c.link, row_id=r[c.key + '_id']) }}">{{ m.cell(r[c.key], c.kind) }}</a>
+      {%- else %}{{ m.cell(r[c.key], c.kind) }}{% endif -%}
+    </td>{% endfor %}
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}{{ m.empty('No records match this search.') }}{% endif %}
+</section>
+{{ m.pager(total, page) }}
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Recall {{ row.reference_no }}{% endblock %}
+{% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('recalls.index') }}">Recalls</a></nav>
+<header class="page"><div><h1>{{ row.title }}</h1><p>{{ m.status(row.state) }} Class {{ row.recall_class }} · {{ row.vendor }} · {{ row.reference_no }}</p></div><div class="actions">
+  {% if can('recall.write') %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('recalls.edit', recall_id=row.recall_id) }}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+  {% if row.state == 'OPEN' %}{{ m.post(url_for('recalls.close', recall_id=row.recall_id), 'Close recall', 'check-lg', 'outline-secondary', 'Close this recall today?') }}{% endif %}{% endif %}
+</div></header>
+<div class="tiles">
+  {% if can('recall.patients') %}<div class="tile"><span>Patients affected</span><strong>{{ patients }}</strong><small>{{ impact|length }} implanted item{{ '' if impact|length == 1 else 's' }}</small></div>
+  <div class="tile"><span>Not seen since the recall</span><strong>{{ waiting }}</strong><small>no follow-up after {{ row.issued_date }}</small></div>{% endif %}
+  <div class="tile"><span>Still in stock</span><strong>{{ in_stock }}</strong><small>{{ quarantined }} in quarantine</small></div>
+</div>
+{% if in_stock and can('stock.write') %}<div class="alert alert-warning d-flex align-items-center gap-3"><span><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{ in_stock }} recalled item{{ '' if in_stock == 1 else 's' }} still in stock.</span>{{ m.post(url_for('recalls.quarantine', recall_id=row.recall_id), 'Move to quarantine', 'pause-circle', 'primary') }}</div>{% endif %}
+<section class="panel"><dl class="facts"><div class="wide"><dt>Reason</dt><dd class="pre">{{ row.reason }}</dd></div><div><dt>Issued on</dt><dd>{{ row.issued_date }}</dd></div><div><dt>Closed on</dt><dd>{{ row.closed_date|show }}</dd></div></dl></section>
+{% if can('recall.patients') %}
+<section class="panel flush"><h2>Affected patients {% if impact %}<a class="btn btn-sm btn-outline-secondary ms-auto" href="{{ url_for('recalls.detail', recall_id=row.recall_id, format='csv') }}"><i class="bi bi-download" aria-hidden="true"></i> CSV</a>{% endif %}</h2>
+{% if impact %}<div class="table-responsive"><table class="table table-hover"><thead><tr><th scope="col">Patient</th><th scope="col">Phone</th><th scope="col">Implant</th><th scope="col">Surgery</th><th scope="col">Lead surgeon</th><th scope="col">Last follow-up</th></tr></thead><tbody>
+{% for i in impact %}<tr><td>{% set name = i.patient_first_name ~ ' ' ~ i.patient_last_name %}{% if can('patient.read') %}<a href="{{ url_for('crud.detail', slug='patients', row_id=i.patient_id) }}">{{ name }}</a>{% else %}{{ name }}{% endif %}<small>{{ i.mrn }}</small></td>
+  <td class="nowrap">{{ i.patient_phone|show }}</td><td>{{ i.serial_number }}<small>{{ i.product_name }} · lot {{ i.lot_number }}{% if i.item_status == 'EXPLANTED' %} · explanted{% endif %}</small></td>
+  <td class="nowrap">{% if can('surgery.read') %}<a class="quiet" href="{{ url_for('surgeries.detail', surgery_id=i.surgery_id) }}">{{ i.surgery_date }}</a>{% else %}{{ i.surgery_date }}{% endif %}<small>{{ i.department_code }}</small></td><td>{{ i.lead_surgeon|show }}</td>
+  <td>{% if i.waiting %}<span class="status warn"><i class="bi bi-clock" aria-hidden="true"></i>Not since recall</span><small>last {{ i.last_follow_up|show }}</small>{% else %}{{ i.last_follow_up }} {{ m.status(i.last_severity) }}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p class="none">No item of these lots was implanted.</p>{% endif %}</section>
+{% endif %}
+<section class="panel flush"><h2>Recalled lots</h2><div class="table-responsive"><table class="table"><thead><tr><th scope="col">Lot</th><th scope="col">Product</th><th scope="col">Expires</th><th scope="col" class="num">Items</th><th scope="col" class="num">Implanted</th><th scope="col" class="num">In stock</th><th scope="col" class="num">Quarantined</th></tr></thead><tbody>
+{% for l in lots %}<tr><td><a href="{{ url_for('crud.detail', slug='lots', row_id=l.lot_id) }}">{{ l.lot_number }}</a></td><td>{{ l.product }}</td><td class="nowrap">{{ l.expiry_date }}</td><td class="num">{{ l['items'] }}</td><td class="num">{{ l.implanted }}</td><td class="num">{{ l.in_stock }}</td><td class="num">{{ l.quarantined }}</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

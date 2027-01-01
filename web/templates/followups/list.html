@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Follow-ups{% endblock %}
+{% block content %}
+<header class="page"><h1>Follow-ups</h1><a class="btn btn-outline-secondary" href="{{ url_with(format='csv', page=None) }}"><i class="bi bi-download" aria-hidden="true"></i> CSV</a></header>
+{% if missing %}<div class="alert alert-warning"><i class="bi bi-clock" aria-hidden="true"></i> {{ missing }} completed surger{{ 'y has' if missing == 1 else 'ies have' }} no follow-up yet. <a href="{{ url_for('followups.missing') }}">Show the patients to call</a></div>{% endif %}
+<form class="filters" method="get">
+  {{ m.search_box(search, 'Patient, MRN or procedure') }}
+  {% set pairs = namespace(s=[], c=[('any', 'Any complication')]) %}
+  {% for x in severities %}{% set pairs.s = pairs.s + [(x, x|label)] %}{% endfor %}{% for x in complications %}{% set pairs.c = pairs.c + [(x.id, x.text)] %}{% endfor %}
+  {{ m.select('complication', 'Complication', pairs.c, kind) }}{{ m.select('severity', 'Severity', pairs.s, severity) }}
+  {{ m.day('from', 'From', date_from) }}{{ m.day('to', 'To', date_to) }}{{ m.filter_buttons(url_for('followups.index')) }}
+</form>
+<section class="panel flush">{% if rows %}<div class="table-responsive"><table class="table table-hover"><thead><tr>{% for key, c in columns.items() %}{{ m.th(key, c[0], sort, direction) }}{% endfor %}</tr></thead><tbody>
+{% for r in rows %}<tr><td class="nowrap"><a href="{{ url_for('surgeries.detail', surgery_id=r.surgery_id) }}">{{ r.visit_date }}</a></td><td>{{ r.patient }}</td><td>{{ r.procedure_name }}</td><td>{{ r.complication or 'None' }}</td><td>{{ m.status(r.severity) }}</td><td>{{ 'Required' if r.revision_required else 'No' }}</td><td>{{ r.recorder }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}{{ m.empty('No follow-ups match these filters.') }}{% endif %}</section>
+{{ m.pager(total, page, 'follow-ups') }}
+{% endblock %}

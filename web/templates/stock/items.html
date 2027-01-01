@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Stock items{% endblock %}
+{% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('stock.index') }}">Stock</a></nav>
+<header class="page"><h1>Stock items</h1><div class="actions"><a class="btn btn-outline-secondary" href="{{ url_with(format='csv', page=None) }}"><i class="bi bi-download" aria-hidden="true"></i> CSV</a></div></header>
+<form class="filters" method="get">
+  {{ m.search_box(search, 'Serial number, lot or product') }}
+  {% set pairs = namespace(s=[], p=[]) %}
+  {% for x in states %}{% set pairs.s = pairs.s + [(x, x|label)] %}{% endfor %}{% for x in products %}{% set pairs.p = pairs.p + [(x.id, x.text)] %}{% endfor %}
+  {{ m.select('state', 'Status', pairs.s, state) }}{{ m.select('product', 'Product', pairs.p, product) }}
+  {{ m.filter_buttons(url_for('stock.items')) }}
+</form>
+<section class="panel flush">{% if rows %}<div class="table-responsive"><table class="table table-hover"><thead><tr>{% for key, text in columns.items() %}{{ m.th(key, text, sort, direction) }}{% endfor %}{% if can('stock.write') %}<th scope="col"><span class="visually-hidden">Actions</span></th>{% endif %}</tr></thead><tbody>
+{% set back = request.full_path %}
+{% for r in rows %}<tr><td><a href="{{ url_for('crud.detail', slug='items', row_id=r.item_id) }}">{{ r.serial_number }}</a></td><td>{{ r.product_name }}</td><td>{{ r.vendor_name }}</td><td><a class="quiet" href="{{ url_for('crud.detail', slug='lots', row_id=r.lot_id) }}">{{ r.lot_number }}</a></td><td class="nowrap">{{ r.expiry_date }}</td><td>{{ m.status(r.usability) }}</td>
+{% if can('stock.write') %}<td class="text-end nowrap">{% set url = url_for('stock.move', item_id=r.item_id) %}
+  {% if r.status == 'IN_STOCK' %}{{ m.post(url, 'Quarantine', fields={'status': 'QUARANTINED', 'next': back}) }}{% endif %}
+  {% if r.status == 'QUARANTINED' and not r.in_open_recall %}{{ m.post(url, 'Release', fields={'status': 'IN_STOCK', 'next': back}) }}{% endif %}
+  {% if r.status in ('IN_STOCK', 'QUARANTINED') %}{{ m.post(url, 'Discard', '', 'outline-danger', 'Discard ' ~ r.serial_number ~ '?', {'status': 'DISCARDED', 'next': back}) }}{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody></table></div>
+{% else %}{{ m.empty('No items match these filters.') }}{% endif %}</section>
+{{ m.pager(total, page, 'items') }}
+{% endblock %}

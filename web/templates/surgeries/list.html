@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Surgeries{% endblock %}
+{% block content %}
+<header class="page"><h1>Surgeries</h1><div class="actions">
+  <a class="btn btn-outline-secondary" href="{{ url_with(format='csv', page=None) }}"><i class="bi bi-download" aria-hidden="true"></i> CSV</a>
+  <a class="btn btn-primary" href="{{ url_for('surgeries.edit') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Register surgery</a>
+</div></header>
+<form class="filters" method="get">
+  {{ m.search_box(search, 'Patient, MRN, procedure or surgeon') }}
+  {% set pairs = namespace(s=[], u=[], d=[], r=[]) %}
+  {% for x in statuses %}{% set pairs.s = pairs.s + [(x, x|label)] %}{% endfor %}
+  {% for x in urgencies %}{% set pairs.u = pairs.u + [(x, x|label)] %}{% endfor %}
+  {% for x in departments %}{% set pairs.d = pairs.d + [(x.id, x.text)] %}{% endfor %}
+  {% for x in rooms %}{% set pairs.r = pairs.r + [(x.id, x.text)] %}{% endfor %}
+  {{ m.select('status', 'Status', pairs.s, args.status) }}
+  {{ m.select('urgency', 'Urgency', pairs.u, args.urgency) }}
+  {{ m.select('department', 'Department', pairs.d, args.department) }}
+  {{ m.select('room', 'Room', pairs.r, args.room) }}
+  {{ m.day('from', 'From', date_from) }}{{ m.day('to', 'To', date_to) }}
+  {% if g.user.staff_id %}<div class="form-check"><input class="form-check-input" type="checkbox" id="mine" name="mine" value="1" {{ 'checked' if request.args.get('mine') }}><label for="mine">Only mine</label></div>{% endif %}
+  {{ m.filter_buttons(url_for('surgeries.index')) }}
+</form>
+<section class="panel flush">
+{% if rows %}<div class="table-responsive"><table class="table table-hover">
+  <thead><tr>{% for key, c in columns.items() %}{{ m.th(key, c[0], sort, direction) }}{% endfor %}</tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <td class="nowrap"><a href="{{ url_for('surgeries.detail', surgery_id=r.id) }}">{{ r.start_time|show }}</a></td>
+    <td>{{ r.patient }}</td><td>{{ r.mrn }}</td><td>{{ r.procedure_name }}</td><td>{{ r.department }}</td><td class="nowrap">{{ r.room }}</td>
+    <td>{{ r.surgeon|show }}</td><td>{{ m.status(r.urgency) }}</td><td>{{ m.status(r.status) }}</td></tr>{% endfor %}</tbody>
+</table></div>{% else %}{{ m.empty('No surgeries match these filters.') }}{% endif %}
+</section>
+{{ m.pager(total, page, 'surgeries') }}
+{% endblock %}

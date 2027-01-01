@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Surgeries without follow-up{% endblock %}
+{% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('followups.index') }}">Follow-ups</a></nav>
+<header class="page"><div><h1>Surgeries without follow-up</h1><p>Completed more than {{ days }} days ago and never checked, oldest first</p></div></header>
+<section class="panel flush">{% if rows %}<div class="table-responsive"><table class="table table-hover"><thead><tr><th scope="col">Surgery</th><th scope="col">Patient</th><th scope="col">Phone</th><th scope="col">Procedure</th><th scope="col">Department</th><th scope="col" class="num">Days ago</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="nowrap"><a href="{{ url_for('surgeries.detail', surgery_id=r.surgery_id) }}">{{ r.start_time.date() }}</a></td><td>{{ r.patient }}<small>{{ r.mrn }}</small></td><td>{{ r.phone|show }}</td><td>{{ r.procedure_name }}</td><td>{{ r.department }}</td><td class="num">{{ r.days }}</td><td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('followups.edit', surgery_id=r.surgery_id) }}">Add follow-up</a></td></tr>{% endfor %}</tbody></table></div>
+{% else %}{{ m.empty('Every completed surgery has a follow-up.') }}{% endif %}</section>
+{{ m.pager(total, page, 'surgeries') }}
+{% endblock %}

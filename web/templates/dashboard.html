@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<header class="page"><div><h1>Overview</h1><p>{{ today().strftime('%A, %d %B %Y') }}</p></div>
+  {% if can('surgery.write') %}<a class="btn btn-primary" href="{{ url_for('surgeries.edit') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Register surgery</a>{% endif %}
+</header>
+
+{% if recalls %}
+<section class="panel alert-panel">
+  <h2><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Open recalls</h2>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th scope="col">Recall</th><th scope="col">Class</th><th scope="col">Issued</th>
+    {% if impact is defined %}<th scope="col" class="num">Patients</th><th scope="col" class="num">Not seen since recall</th>{% endif %}</tr></thead>
+    <tbody>{% for r in recalls %}<tr>
+      <td><a href="{{ url_for('recalls.detail', recall_id=r.recall_id) }}">{{ r.title }}</a><small>{{ r.vendor }} · {{ r.reference_no }}</small></td>
+      <td>{{ r.recall_class }}</td><td>{{ r.issued_date }}</td>
+      {% if impact is defined %}{% set i = impact.get(r.recall_id) %}<td class="num">{{ i.patients if i else 0 }}</td><td class="num"><strong>{{ i.waiting if i else 0 }}</strong></td>{% endif %}
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<div class="tiles">
+  {% if surgeries is defined %}<div class="tile"><span>Completed surgeries this month</span><strong>{{ surgeries.this_month }}</strong><small>{{ surgeries.last_month }} in the whole of last month</small></div>{% endif %}
+  <a class="tile" href="{{ url_for('stock.items', state='USABLE') }}"><span>Usable implants in stock</span><strong>{{ stock.usable }}</strong><small>not expired, not recalled</small></a>
+  <a class="tile" href="{{ url_for('stock.index') }}"><span>Expiring within 90 days</span><strong>{{ expiring_items }}</strong><small>items in stock</small></a>
+  <a class="tile" href="{{ url_for('stock.items', state='QUARANTINED') }}"><span>In quarantine</span><strong>{{ stock.quarantined }}</strong><small>{{ stock.blocked }} more blocked in stock</small></a>
+</div>
+
+<div class="columns">
+  {% if months is defined %}
+  <section class="panel"><h2>Completed surgeries per month</h2><p class="sub">Last 12 months, the current month so far</p>
+    <div class="chart"><canvas data-chart="months" role="img" aria-label="Column chart of completed surgeries per month"></canvas></div>
+    <details><summary>Show as table</summary><table class="table"><thead><tr><th scope="col">Month</th><th scope="col" class="num">Surgeries</th></tr></thead><tbody>{% for r in months %}<tr><td>{{ r.month }}</td><td class="num">{{ r.surgeries }}</td></tr>{% endfor %}</tbody></table></details>
+  </section>
+  {% endif %}
+  {% if upcoming is defined %}
+  <section class="panel"><h2>Next surgeries</h2>
+    {% if upcoming %}<div class="table-responsive"><table class="table"><tbody>{% for s in upcoming %}<tr>
+      <td class="nowrap">{{ s.start_time|show }}<small>{{ s.room_code }}</small></td>
+      <td><a href="{{ url_for('surgeries.detail', surgery_id=s.surgery_id) }}">{{ s.procedure_name }}</a><small>{{ s.patient }}</small></td>
+      <td>{{ m.status(s.urgency) }}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}{{ m.empty('No surgery is scheduled.') }}{% endif %}
+  </section>
+  {% endif %}
+  <section class="panel"><h2>Stock that expires next</h2>
+    {% if expiring %}<div class="table-responsive"><table class="table"><thead><tr><th scope="col">Product</th><th scope="col">Expires</th><th scope="col" class="num">Items</th></tr></thead><tbody>{% for e in expiring %}<tr>
+      <td><a href="{{ url_for('crud.detail', slug='lots', row_id=e.lot_id) }}">{{ e.product_name }}</a><small>Lot {{ e.lot_number }}</small></td>
+      <td class="nowrap">{{ e.expiry_date }}<small>in {{ e.days_left }} days</small></td><td class="num">{{ e.items_in_stock }}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}{{ m.empty('Nothing expires in the next 90 days.') }}{% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}{% if months is defined %}
+<script type="application/json" id="chart-data">{{ {'months': {'type': 'columns', 'labels': months|map(attribute='month')|list, 'series': [{'label': 'Surgeries', 'values': months|map(attribute='surgeries')|list}]}}|tojson }}</script>
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='charts.js') }}"></script>
+{% endif %}{% endblock %}

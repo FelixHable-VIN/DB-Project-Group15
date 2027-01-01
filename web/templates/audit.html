@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<header class="page"><div><h1>Audit log</h1><p>Written by database triggers. It cannot be changed here.</p></div></header>
+<form class="filters" method="get">
+  {% set pairs = namespace(t=[]) %}{% for t in tables %}{% set pairs.t = pairs.t + [(t, t)] %}{% endfor %}
+  {{ m.select('table', 'Table', pairs.t, table) }}{{ m.select('action', 'Action', [('INSERT', 'Insert'), ('UPDATE', 'Update'), ('DELETE', 'Delete')], action) }}
+  <div><label for="record">Record ID</label><input class="form-control" id="record" name="record" inputmode="numeric" value="{{ record }}"></div>
+  {{ m.day('from', 'From', date_from) }}{{ m.day('to', 'To', date_to) }}{{ m.filter_buttons(url_for('audit.index')) }}
+</form>
+<section class="panel flush">{% if rows %}<div class="table-responsive"><table class="table"><thead><tr><th scope="col">Time</th><th scope="col">User</th><th scope="col">Action</th><th scope="col">Record</th><th scope="col">Changes</th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="nowrap">{{ r.changed_at|show }}</td><td>{{ r.username or r.db_user }}</td><td>{{ r.action|capitalize }}</td><td>{{ r.table_name }} {{ r.record_id }}</td><td>{% for key, old, new in r.changes[:6] %}<div><strong>{{ key }}</strong>: {% if r.action != 'INSERT' %}{{ old|show }}{% endif %}{% if r.action == 'UPDATE' %} → {% endif %}{% if r.action != 'DELETE' %}{{ new|show }}{% endif %}</div>{% endfor %}{% if r.changes|length > 6 %}<small>and {{ r.changes|length - 6 }} more</small>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}{{ m.empty('No entries. The log fills up once the audit triggers are installed.' if not request.args else 'No entries match these filters.') }}{% endif %}</section>
+{{ m.pager(total, page, 'entries') }}
+{% endblock %}

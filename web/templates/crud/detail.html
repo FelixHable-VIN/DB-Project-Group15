@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ row._title }}{% endblock %}
+{% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('crud.index', slug=entity.slug) }}">{{ entity.plural }}</a></nav>
+<header class="page"><h1>{{ row._title }}</h1><div class="actions">
+  {% if entity.slug == 'patients' and can('surgery.write') %}<a class="btn btn-primary btn-sm" href="{{ url_for('surgeries.edit', patient_id=row.patient_id) }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Register surgery</a>{% endif %}
+  {% if entity.slug == 'products' and can_write %}<a class="btn btn-primary btn-sm" href="{{ url_for('crud.edit', slug='lots', product_id=row.product_id) }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add lot</a>{% endif %}
+  {% if can_write and not locked %}
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('crud.edit', slug=entity.slug, row_id=row[entity.pk]) }}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+  {% if can_delete %}{{ m.post(url_for('crud.delete', slug=entity.slug, row_id=row[entity.pk]), 'Delete', 'trash', 'outline-danger', 'Delete ' ~ row._title ~ '? This cannot be undone.') }}{% endif %}
+  {% endif %}
+</div></header>
+{% if locked and can_write %}<p class="hint">{{ locked }}</p>{% endif %}
+<section class="panel"><dl class="facts">
+  {% for f in entity.fields if f.type != 'password' %}
+  <div><dt>{{ f.label }}</dt><dd>
+    {%- if f.name == 'national_id' %}{{ m.post(url_for('crud.national_id', row_id=row.patient_id), 'Show', 'eye') }}
+    {%- elif f.type == 'lookup' %}<a href="{{ url_for('crud.detail', slug=f.ref, row_id=row[f.name]) }}">{{ texts[f.name] }}</a>
+    {%- elif f.type == 'ref' %}{{ texts.get(f.name) or '–' }}
+    {%- elif f.type == 'bool' %}{{ 'Yes' if row[f.name] else 'No' }}
+    {%- elif f.name == 'status' %}{{ m.status(row[f.name]) }}
+    {%- elif f.name == 'app_role' %}{{ ROLE_LABELS[row[f.name]] }}
+    {%- elif f.type == 'enum' %}{{ row[f.name]|label }}
+    {%- else %}{{ row[f.name]|show }}{% endif -%}
+  </dd></div>
+  {% endfor %}
+</dl></section>
+{% if entity.slug == 'lots' and can('stock.write') %}
+<section class="panel"><h2>Receive items</h2>
+  <form method="post" action="{{ url_for('crud.receive', lot_id=row.lot_id) }}">{{ m.csrf() }}
+    <label for="serials">Serial numbers</label>
+    <textarea class="form-control" id="serials" name="serials" rows="2" placeholder="Scan or paste, separated by spaces or new lines" required></textarea>
+    <button class="btn btn-outline-primary mt-2">Add to stock</button>
+  </form></section>
+{% endif %}
+{% for r, rows in related %}
+<section class="panel flush"><h2>{{ r.title }}{% if rows %} <span class="count">{{ rows|length }}</span>{% endif %}</h2>
+  {% if rows %}<div class="table-responsive"><table class="table table-hover"><thead><tr>{% for key, text, kind in r.columns %}<th scope="col" class="{{ 'num' if kind == 'number' }}">{{ text }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for x in rows %}{% set key = {'surgeries.detail': 'surgery_id', 'recalls.detail': 'recall_id', 'crud.detail': 'row_id'}[r.endpoint] %}
+  {% set url = url_for(r.endpoint, slug=r.slug, row_id=x.id) if r.slug else url_for(r.endpoint, **{key: x.id}) %}
+  <tr>{% for key, text, kind in r.columns %}<td class="{{ 'num' if kind == 'number' }}">{% if loop.first %}<a href="{{ url }}">{{ m.cell(x[key], kind) }}</a>{% else %}{{ m.cell(x[key], kind) }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="none">None</p>{% endif %}
+</section>
+{% endfor %}
+{% endblock %}
